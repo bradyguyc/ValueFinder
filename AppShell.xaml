@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<Shell
+    x:Class="ValueFinder.AppShell"
+    xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+    xmlns:views="clr-namespace:ValueFinder.Views"
+    FlyoutBehavior="Disabled"
+    Title="Value Finder">
+
+    <TabBar>
+        <ShellContent
+            Title="Collections"
+            ContentTemplate="{DataTemplate views:CollectionsPage}"
+            Route="CollectionsPage" />
+        <ShellContent
+            Title="Queue"
+            ContentTemplate="{DataTemplate views:QueuePage}"
+            Route="QueuePage" />
+        <ShellContent
+            Title="Settings"
+            ContentTemplate="{DataTemplate views:SettingsPage}"
+            Route="SettingsPage" />
+    </TabBar>
+
+</Shell>

@@ -1,0 +1,21 @@
+---
+description: Value Finder architecture and working agreements
+alwaysApply: true
+---
+# Value Finder
+
+.NET MAUI app (`com.logicloop18.valuefinder`) for pricing collectibles from photos. A collection is a kind of item, such as Snowbabies, Coins, or Department 56. Each photo is kept and becomes one valued item.
+
+## Pipeline
+
+- Taking or choosing a photo copies it into app data and enqueues it. The user can take the next photo while earlier ones are still running.
+- `ValuationWorker` handles the queue one item at a time. It reads text with Vision, asks the on-device model to name the item, then looks up current eBay asking prices.
+- The dollar amount is the median of those asking prices. eBay sold, Etsy, and LiveAuctioneers stay as links for the same search.
+- On iOS, `Platforms/iOS/Native/ItemIntelligence.swift` attaches the photo to Apple Intelligence (`FoundationModels`, iOS 27) and returns JSON through `vf_identify_json`. C# frees that pointer with `vf_free`. The simulator and a phone with Apple Intelligence off still keep the photo and fall back to the text read off it.
+- eBay App ID and Cert ID belong in `SecureStorage`. Do not commit them.
+
+## Layout
+
+- Tabs: Collections, Queue, Settings. Collection detail, capture, and item detail are registered routes.
+- Shell pages resolve view models with `ServiceHelper.GetService<T>()`.
+- macOS builds `net11.0-ios` and `net11.0-maccatalyst`. Android joins only with `BuildAndroid=true`.

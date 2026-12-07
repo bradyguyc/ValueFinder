@@ -1,0 +1,4 @@
+<Solution>
+  <Project Path="ValueFinder.csproj" />
+  <Project Path="tests/ValueFinder.UnitTests/ValueFinder.UnitTests.csproj" />
+</Solution>

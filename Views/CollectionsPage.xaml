@@ -1,0 +1,55 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage
+    x:Class="ValueFinder.Views.CollectionsPage"
+    xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+    xmlns:vm="clr-namespace:ValueFinder.ViewModels"
+    x:DataType="vm:CollectionsViewModel"
+    Title="Collections">
+
+    <Grid RowDefinitions="*,Auto" Padding="0,8,0,16">
+        <CollectionView ItemsSource="{Binding Collections}">
+            <CollectionView.EmptyView>
+                <Label
+                    Margin="24"
+                    HorizontalTextAlignment="Center"
+                    Text="No collections yet."
+                    TextColor="{StaticResource Gray500}" />
+            </CollectionView.EmptyView>
+            <CollectionView.ItemTemplate>
+                <DataTemplate x:DataType="vm:CollectionRow">
+                    <SwipeView>
+                        <SwipeView.RightItems>
+                            <SwipeItems>
+                                <SwipeItem
+                                    Text="Delete"
+                                    BackgroundColor="#9B3A3A"
+                                    Invoked="OnDelete" />
+                            </SwipeItems>
+                        </SwipeView.RightItems>
+                        <Border
+                            Margin="16,8"
+                            Padding="16"
+                            BackgroundColor="{StaticResource Secondary}"
+                            StrokeThickness="0"
+                            StrokeShape="RoundRectangle 16">
+                            <Border.GestureRecognizers>
+                                <TapGestureRecognizer Tapped="OnOpen" />
+                            </Border.GestureRecognizers>
+                            <VerticalStackLayout Spacing="4">
+                                <Label FontAttributes="Bold" FontSize="22" Text="{Binding Name}" />
+                                <Label Text="{Binding Summary}" TextColor="{StaticResource Gray600}" />
+                            </VerticalStackLayout>
+                        </Border>
+                    </SwipeView>
+                </DataTemplate>
+            </CollectionView.ItemTemplate>
+        </CollectionView>
+
+        <Button
+            Grid.Row="1"
+            Margin="16,8,16,0"
+            Command="{Binding AddCommand}"
+            Text="New collection" />
+    </Grid>
+</ContentPage>

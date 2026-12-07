@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage
+    x:Class="ValueFinder.Views.CapturePage"
+    xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+    xmlns:vm="clr-namespace:ValueFinder.ViewModels"
+    x:DataType="vm:CaptureViewModel"
+    Title="{Binding Title}">
+
+    <Grid RowDefinitions="Auto,Auto,*,Auto" Padding="16" RowSpacing="12">
+        <Label Text="{Binding Message}" TextColor="{StaticResource Gray600}" />
+        <HorizontalStackLayout Grid.Row="1" Spacing="8" BindableLayout.ItemsSource="{Binding Session}">
+            <BindableLayout.ItemTemplate>
+                <DataTemplate x:DataType="vm:ItemRow">
+                    <VerticalStackLayout WidthRequest="84" Spacing="4">
+                        <Image Aspect="AspectFill" HeightRequest="84" WidthRequest="84" Source="{Binding ImagePath}" />
+                        <Label FontSize="12" LineBreakMode="TailTruncation" Text="{Binding Detail}" />
+                    </VerticalStackLayout>
+                </DataTemplate>
+            </BindableLayout.ItemTemplate>
+        </HorizontalStackLayout>
+        <VerticalStackLayout Grid.Row="3" Spacing="8">
+            <Button Command="{Binding TakePhotoCommand}" Text="Take photo" />
+            <Button Command="{Binding ChoosePhotosCommand}" Text="Choose photos" />
+            <Button Command="{Binding DoneCommand}" Text="Done" />
+        </VerticalStackLayout>
+    </Grid>
+</ContentPage>

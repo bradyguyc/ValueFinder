@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage
+    x:Class="ValueFinder.Views.SettingsPage"
+    xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+    xmlns:vm="clr-namespace:ValueFinder.ViewModels"
+    x:DataType="vm:SettingsViewModel"
+    Title="Settings">
+
+    <ScrollView>
+        <VerticalStackLayout Padding="16" Spacing="12">
+            <Label FontAttributes="Bold" FontSize="20" Text="eBay" />
+            <Label Text="Asking prices come from the eBay Browse API. Create a keyset at developer.ebay.com, then paste the App ID (Client ID) and Cert ID." TextColor="{StaticResource Gray600}" />
+            <Label Text="App ID" />
+            <Entry Placeholder="Client ID" Text="{Binding ClientId}" />
+            <Label Text="Cert ID" />
+            <Entry IsPassword="True" Placeholder="Cert ID" Text="{Binding CertId}" />
+            <Label Text="{Binding CertStatus}" TextColor="{StaticResource Gray600}" />
+            <Button Command="{Binding SaveCommand}" Text="Save" />
+            <Label Text="{Binding Message}" />
+
+            <Label FontAttributes="Bold" FontSize="20" Text="On this iPhone" />
+            <Label Text="Photos are named by Apple Intelligence on the device. The queue starts as soon as a photo is saved, so the next picture can be taken while the previous one is still being priced. The dollar amount is the median of current eBay asking prices. eBay sold, Etsy, and auction links on each item open those sites for the same search." TextColor="{StaticResource Gray600}" />
+        </VerticalStackLayout>
+    </ScrollView>
+</ContentPage>
