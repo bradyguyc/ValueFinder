@@ -27,6 +27,14 @@
 		<TargetPlatformMinVersion Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'windows'">10.0.17763.0</TargetPlatformMinVersion>
 	</PropertyGroup>
 
+	<!-- Prefer live Xcode.app; Cursor may still export a stale Xcode-27.2.0.app DEVELOPER_DIR. -->
+	<PropertyGroup Condition="$([MSBuild]::IsOSPlatform('osx'))">
+		<_VfXcodeApp Condition="Exists('/Applications/Xcode.app')">/Applications/Xcode.app</_VfXcodeApp>
+		<_VfXcodeApp Condition="'$(_VfXcodeApp)' == '' And Exists('/Applications/Xcode-27.2.0.app')">/Applications/Xcode-27.2.0.app</_VfXcodeApp>
+		<XcodeLocation Condition="'$(XcodeLocation)' == '' And '$(_VfXcodeApp)' != ''">$(_VfXcodeApp)</XcodeLocation>
+		<_VfDeveloperDir Condition="'$(_VfXcodeApp)' != ''">$(_VfXcodeApp)/Contents/Developer</_VfDeveloperDir>
+	</PropertyGroup>
+
 	<PropertyGroup Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'ios'">
 		<ProvisioningType>automatic</ProvisioningType>
 		<DevelopmentTeam>22MEU6MYL6</DevelopmentTeam>
@@ -70,7 +78,7 @@
 			<_VfLib>$(IntermediateOutputPath)libItemIntelligence.a</_VfLib>
 		</PropertyGroup>
 		<MakeDir Directories="$(IntermediateOutputPath)" />
-		<Exec Command="xcrun --sdk $(_VfSdk) swiftc -target $(_VfTarget) -emit-library -static -module-name ItemIntelligence -O -o &quot;$(_VfLib)&quot; &quot;$(MSBuildProjectDirectory)/Platforms/iOS/Native/ItemIntelligence.swift&quot;" />
+		<Exec Command="env DEVELOPER_DIR=&quot;$(_VfDeveloperDir)&quot; xcrun --sdk $(_VfSdk) swiftc -target $(_VfTarget) -emit-library -static -module-name ItemIntelligence -O -o &quot;$(_VfLib)&quot; &quot;$(MSBuildProjectDirectory)/Platforms/iOS/Native/ItemIntelligence.swift&quot;" />
 	</Target>
 
 </Project>
