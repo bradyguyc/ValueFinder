@@ -1,0 +1,73 @@
+{
+    "version": "2.0.0",
+    "tasks": [
+        {
+            "label": "build",
+            "command": "dotnet",
+            "type": "process",
+            "options": {
+                "env": {
+                    "DEVELOPER_DIR": "/Applications/Xcode.app/Contents/Developer",
+                    "XCODE_APP": "/Applications/Xcode.app"
+                }
+            },
+            "args": [
+                "build",
+                "${workspaceFolder}/ValueFinder.csproj",
+                "-f",
+                "net11.0-ios",
+                "-r",
+                "iossimulator-arm64",
+                "/property:GenerateFullPaths=true",
+                "/consoleloggerparameters:NoSummary;ForceNoAlign"
+            ],
+            "problemMatcher": "$msCompile",
+            "group": {
+                "kind": "build",
+                "isDefault": true
+            }
+        },
+        {
+            "label": "publish",
+            "command": "dotnet",
+            "type": "process",
+            "options": {
+                "env": {
+                    "DEVELOPER_DIR": "/Applications/Xcode.app/Contents/Developer",
+                    "XCODE_APP": "/Applications/Xcode.app"
+                }
+            },
+            "args": [
+                "publish",
+                "${workspaceFolder}/ValueFinder.csproj",
+                "-f",
+                "net11.0-ios",
+                "-r",
+                "iossimulator-arm64",
+                "/property:GenerateFullPaths=true",
+                "/consoleloggerparameters:NoSummary;ForceNoAlign"
+            ],
+            "problemMatcher": "$msCompile"
+        },
+        {
+            "label": "watch",
+            "command": "dotnet",
+            "type": "process",
+            "options": {
+                "env": {
+                    "DEVELOPER_DIR": "/Applications/Xcode.app/Contents/Developer",
+                    "XCODE_APP": "/Applications/Xcode.app"
+                }
+            },
+            "args": [
+                "watch",
+                "run",
+                "--project",
+                "${workspaceFolder}/ValueFinder.csproj",
+                "-f",
+                "net11.0-ios"
+            ],
+            "problemMatcher": "$msCompile"
+        }
+    ]
+}

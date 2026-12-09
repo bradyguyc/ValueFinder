@@ -1,8 +1,12 @@
 {
   "profiles": {
-    "Windows Machine": {
+    "iOS Simulator": {
       "commandName": "Project",
-      "nativeDebugging": false
+      "commandLineArgs": ""
+    },
+    "Mac Catalyst": {
+      "commandName": "Project",
+      "commandLineArgs": ""
     }
   }
 }
