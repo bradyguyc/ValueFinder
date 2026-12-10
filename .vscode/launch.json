@@ -2,7 +2,27 @@
     "version": "0.2.0",
     "configurations": [
         {
-            "name": ".NET Meteor",
+            // preLaunchTask builds, installs, and launches through scripts/run-ios.sh.
+            // The attach is a stand-in so Run and Run Without Debugging just run the task.
+            "name": "iOS Device",
+            "type": "coreclr",
+            "request": "attach",
+            "processId": 2147483647,
+            "preLaunchTask": "iOS: Deploy Device",
+            "noDebug": true,
+            "checkForDevCert": false
+        },
+        {
+            "name": "iOS Simulator",
+            "type": "coreclr",
+            "request": "attach",
+            "processId": 2147483647,
+            "preLaunchTask": "iOS: Deploy Simulator",
+            "noDebug": true,
+            "checkForDevCert": false
+        },
+        {
+            "name": ".NET Meteor (debug on simulator)",
             "type": "dotnet-meteor.debugger",
             "request": "launch",
             "preLaunchTask": "dotnet-meteor: Build"

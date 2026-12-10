@@ -2,6 +2,38 @@
     "version": "2.0.0",
     "tasks": [
         {
+            // Used by launch.json "iOS Device" (USB or Wi-Fi paired).
+            "label": "iOS: Deploy Device",
+            "type": "shell",
+            "command": "./scripts/run-ios.sh --device --build",
+            "options": {
+                "cwd": "${workspaceFolder}"
+            },
+            "presentation": {
+                "reveal": "always",
+                "panel": "dedicated",
+                "focus": true,
+                "clear": true
+            },
+            "problemMatcher": "$msCompile"
+        },
+        {
+            // Used by launch.json "iOS Simulator".
+            "label": "iOS: Deploy Simulator",
+            "type": "shell",
+            "command": "./scripts/run-ios.sh --sim --build",
+            "options": {
+                "cwd": "${workspaceFolder}"
+            },
+            "presentation": {
+                "reveal": "always",
+                "panel": "dedicated",
+                "focus": true,
+                "clear": true
+            },
+            "problemMatcher": "$msCompile"
+        },
+        {
             "label": "build",
             "command": "dotnet",
             "type": "process",
