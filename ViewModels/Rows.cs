@@ -31,10 +31,12 @@ public partial class CollectionRow : ObservableObject
 
 public partial class ItemRow : ObservableObject
 {
-	public ItemRow(ValuedItem item, string imagePath)
+	public ItemRow(ValuedItem item, CollectionStore store)
 	{
 		Id = item.Id;
-		Apply(item, imagePath);
+		BoxImagePath = store.BoxImagePath(item) ?? string.Empty;
+		HasBox = item.HasBox;
+		Apply(item, store.ImagePath(item));
 	}
 
 	public Guid Id { get; }
@@ -51,13 +53,18 @@ public partial class ItemRow : ObservableObject
 	[ObservableProperty]
 	string _imagePath = string.Empty;
 
+	public string BoxImagePath { get; }
+
+	public bool HasBox { get; }
+
 	public void Apply(ValuedItem item, string? imagePath = null)
 	{
 		Title = string.IsNullOrWhiteSpace(item.Title) ? "Untitled item" : item.Title;
-		Detail = item.Status == ItemStatus.Failed && !string.IsNullOrWhiteSpace(item.Error)
+		var status = item.Status == ItemStatus.Failed && !string.IsNullOrWhiteSpace(item.Error)
 			? item.Error
 			: item.StatusLabel;
-		PriceLabel = item.PriceLabel;
+		Detail = item.HasBox ? "Box + item · " + status : status;
+		PriceLabel = item.RangeLabel.Length > 0 ? item.PriceLabel + "   (" + item.RangeLabel + ")" : item.PriceLabel;
 		if (imagePath is not null)
 		{
 			ImagePath = imagePath;

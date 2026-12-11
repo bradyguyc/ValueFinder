@@ -1,14 +1,16 @@
 # Value Finder
 
-Value Finder is a .NET MAUI app for pricing a collection from photos. Take several pictures in a row. Each one is saved and queued immediately, and the phone names the item with Apple Intelligence while you take the next photo. Current eBay asking prices are stored with the photo so you can review them later.
+Value Finder is a .NET MAUI app for pricing a collection from photos. Take several pictures in a row. Each one is saved and queued immediately, and the phone names the item with Apple Intelligence while you take the next photo. Prices from several marketplaces are stored with the photo so you can review them later.
+
+If the item still has its box, turn on **Box + item** on the capture screen. The app asks for the box first and then the item, and sends both photos to Apple Intelligence together. The box label usually gives the exact name, item number, and year.
 
 Snowbabies, Coins, and Department 56 are created the first time the app opens. Add any other collection from the Collections tab.
 
 ## Price sources
 
-The number on an item is the median of current eBay asking prices from the Browse API. Sold eBay listings, Etsy, and LiveAuctioneers open in the browser for the same search.
+No API keys are needed. The app opens each marketplace's search page in a hidden web view and reads the prices off the page, the same way Safari would show them. eBay, Mercari sold, Etsy, Google Shopping, and Replacements are read this way. eBay sold, Heritage, LiveAuctioneers, and WorthPoint hide prices behind a sign-in, so they are only offered as links.
 
-Create a keyset at [developer.ebay.com](https://developer.ebay.com), then enter the App ID (Client ID) and Cert ID in Settings. Those values stay in secure storage on the device.
+Each collection has its own site list under **Sites** on the collection page. Apple Intelligence recommends sites the first time a collection is used, and you can turn sites on or off and mark which ones are primary. An item shows the low-to-high range and the median of matching prices from its primary sites. If no primary site has a match, every enabled site is used and the note says so.
 
 ## On-device model
 

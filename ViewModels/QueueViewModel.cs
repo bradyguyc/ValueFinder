@@ -38,6 +38,18 @@ public partial class QueueViewModel : ObservableObject
 		await Shell.Current.GoToAsync($"{nameof(ItemDetailPage)}?itemId={row.Id}");
 	}
 
+	[RelayCommand]
+	async Task DeleteAsync(ItemRow row)
+	{
+		if (!await Shell.Current.DisplayAlertAsync("Delete item", "Delete this item, its photos, and its prices?", "Delete", "Cancel"))
+		{
+			return;
+		}
+
+		_store.DeleteItem(row.Id);
+		Reload();
+	}
+
 	void OnUpdated(ValuedItem item) => MainThread.BeginInvokeOnMainThread(Reload);
 
 	void Reload()
@@ -47,7 +59,7 @@ public partial class QueueViewModel : ObservableObject
 			.Where(item => item.IsWorking || item.Status == ItemStatus.Failed)
 			.OrderBy(item => item.CreatedAt))
 		{
-			Items.Add(new ItemRow(item, _store.ImagePath(item)));
+			Items.Add(new ItemRow(item, _store));
 		}
 	}
 }

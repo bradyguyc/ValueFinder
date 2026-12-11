@@ -13,15 +13,37 @@
             <BindableLayout.ItemTemplate>
                 <DataTemplate x:DataType="vm:ItemRow">
                     <VerticalStackLayout WidthRequest="84" Spacing="4">
-                        <Image Aspect="AspectFill" HeightRequest="84" WidthRequest="84" Source="{Binding ImagePath}" />
+                        <Grid HeightRequest="84" WidthRequest="84">
+                            <Image Aspect="AspectFill" Source="{Binding ImagePath}" />
+                            <Border
+                                Margin="2"
+                                Padding="0"
+                                HeightRequest="34"
+                                HorizontalOptions="End"
+                                IsVisible="{Binding HasBox}"
+                                Stroke="White"
+                                StrokeShape="RoundRectangle 4"
+                                StrokeThickness="2"
+                                VerticalOptions="End"
+                                WidthRequest="34">
+                                <Image Aspect="AspectFill" Source="{Binding BoxImagePath}" />
+                            </Border>
+                        </Grid>
                         <Label FontSize="12" LineBreakMode="TailTruncation" Text="{Binding Detail}" />
                     </VerticalStackLayout>
                 </DataTemplate>
             </BindableLayout.ItemTemplate>
         </HorizontalStackLayout>
         <VerticalStackLayout Grid.Row="3" Spacing="8">
-            <Button Command="{Binding TakePhotoCommand}" Text="Take photo" />
-            <Button Command="{Binding ChoosePhotosCommand}" Text="Choose photos" />
+            <Grid ColumnDefinitions="*,Auto">
+                <VerticalStackLayout VerticalOptions="Center">
+                    <Label FontAttributes="Bold" Text="Box + item" />
+                    <Label FontSize="12" Text="Two photos per item. The box comes first." TextColor="{StaticResource Gray600}" />
+                </VerticalStackLayout>
+                <Switch Grid.Column="1" IsToggled="{Binding WithBox}" />
+            </Grid>
+            <Button Command="{Binding TakePhotoCommand}" Text="{Binding TakeText}" />
+            <Button Command="{Binding ChoosePhotosCommand}" Text="{Binding ChooseText}" />
             <Button Command="{Binding DoneCommand}" Text="Done" />
         </VerticalStackLayout>
     </Grid>

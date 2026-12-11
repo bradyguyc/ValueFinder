@@ -1,0 +1,55 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage
+    x:Class="ValueFinder.Views.CollectionSourcesPage"
+    xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+    xmlns:vm="clr-namespace:ValueFinder.ViewModels"
+    x:DataType="vm:CollectionSourcesViewModel"
+    Title="{Binding Title}">
+
+    <ScrollView>
+        <VerticalStackLayout Padding="16" Spacing="12">
+            <Label Text="{Binding Reason}" TextColor="{StaticResource Gray600}" />
+            <Label Text="{Binding Message}" />
+
+            <Label FontAttributes="Bold" FontSize="20" Text="Read prices from" />
+            <Label Text="Primary sites set the price and range. Other sites you turn on are still shown with each item." TextColor="{StaticResource Gray600}" />
+            <VerticalStackLayout BindableLayout.ItemsSource="{Binding Readable}" Spacing="10">
+                <BindableLayout.ItemTemplate>
+                    <DataTemplate x:DataType="vm:SourceRow">
+                        <Border Padding="12" StrokeShape="RoundRectangle 12" StrokeThickness="1">
+                            <Grid ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto,Auto" ColumnSpacing="12">
+                                <Label FontAttributes="Bold" Text="{Binding Name}" VerticalOptions="Center" />
+                                <Switch Grid.Column="1" IsToggled="{Binding Enabled}" />
+                                <Label Grid.Row="1" Grid.ColumnSpan="2" Text="{Binding Detail}" TextColor="{StaticResource Gray600}" />
+                                <HorizontalStackLayout Grid.Row="2" Grid.ColumnSpan="2" Spacing="4">
+                                    <CheckBox IsChecked="{Binding Primary}" VerticalOptions="Center" />
+                                    <Label Text="Primary" VerticalOptions="Center" />
+                                </HorizontalStackLayout>
+                            </Grid>
+                        </Border>
+                    </DataTemplate>
+                </BindableLayout.ItemTemplate>
+            </VerticalStackLayout>
+
+            <Label FontAttributes="Bold" FontSize="20" Text="Links on each item" />
+            <Label Text="These sites hide prices until you sign in, so they open in Safari instead of being read." TextColor="{StaticResource Gray600}" />
+            <VerticalStackLayout BindableLayout.ItemsSource="{Binding Links}" Spacing="10">
+                <BindableLayout.ItemTemplate>
+                    <DataTemplate x:DataType="vm:SourceRow">
+                        <Border Padding="12" StrokeShape="RoundRectangle 12" StrokeThickness="1">
+                            <Grid ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto" ColumnSpacing="12">
+                                <Label FontAttributes="Bold" Text="{Binding Name}" VerticalOptions="Center" />
+                                <Switch Grid.Column="1" IsToggled="{Binding Enabled}" />
+                                <Label Grid.Row="1" Grid.ColumnSpan="2" Text="{Binding Detail}" TextColor="{StaticResource Gray600}" />
+                            </Grid>
+                        </Border>
+                    </DataTemplate>
+                </BindableLayout.ItemTemplate>
+            </VerticalStackLayout>
+
+            <Button Command="{Binding RecommendCommand}" Text="Recommend sites with Apple Intelligence" />
+            <Button Command="{Binding RepriceCommand}" Text="Re-price this collection" />
+        </VerticalStackLayout>
+    </ScrollView>
+</ContentPage>

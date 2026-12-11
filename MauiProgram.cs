@@ -19,15 +19,17 @@ public static class MauiProgram
 
 		builder.Services.AddSingleton<CollectionStore>();
 		builder.Services.AddSingleton<ItemIdentifier>();
-		builder.Services.AddSingleton<EbayPriceLookup>();
+		builder.Services.AddSingleton<WebPageReader>();
+		builder.Services.AddSingleton<PriceLookup>();
+		builder.Services.AddSingleton<SourcePlanner>();
 		builder.Services.AddSingleton<ValuationWorker>();
-		builder.Services.AddHostedService(provider => provider.GetRequiredService<ValuationWorker>());
 		builder.Services.AddSingleton<CollectionsViewModel>();
 		builder.Services.AddSingleton<QueueViewModel>();
 		builder.Services.AddSingleton<SettingsViewModel>();
 		builder.Services.AddTransient<CollectionDetailViewModel>();
 		builder.Services.AddTransient<CaptureViewModel>();
 		builder.Services.AddTransient<ItemDetailViewModel>();
+		builder.Services.AddTransient<CollectionSourcesViewModel>();
 
 #if DEBUG
 		builder.Logging.AddDebug();

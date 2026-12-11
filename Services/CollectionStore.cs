@@ -63,6 +63,9 @@ public sealed class CollectionStore
 
 	public string ImagePath(ValuedItem item) => Path.Combine(ImageDirectory, item.ImageFileName);
 
+	public string? BoxImagePath(ValuedItem item) =>
+		item.HasBox ? Path.Combine(ImageDirectory, item.BoxImageFileName) : null;
+
 	public ItemCollection AddCollection(string name)
 	{
 		var collection = new ItemCollection
@@ -80,6 +83,23 @@ public sealed class CollectionStore
 		return collection;
 	}
 
+	public void SaveCollection(ItemCollection collection)
+	{
+		lock (_gate)
+		{
+			var index = _collections.FindIndex(candidate => candidate.Id == collection.Id);
+			if (index < 0)
+			{
+				return;
+			}
+
+			_collections[index] = collection;
+			WriteUnlocked();
+		}
+
+		Changed?.Invoke();
+	}
+
 	public void DeleteCollection(Guid id)
 	{
 		List<ValuedItem> removed;
@@ -95,12 +115,13 @@ public sealed class CollectionStore
 		Changed?.Invoke();
 	}
 
-	public ValuedItem AddItem(Guid collectionId, string imageFileName)
+	public ValuedItem AddItem(Guid collectionId, string imageFileName, string boxImageFileName = "")
 	{
 		var item = new ValuedItem
 		{
 			CollectionId = collectionId,
 			ImageFileName = imageFileName,
+			BoxImageFileName = boxImageFileName,
 			Status = ItemStatus.Queued
 		};
 		lock (_gate)
@@ -113,21 +134,22 @@ public sealed class CollectionStore
 		return item;
 	}
 
-	public void SaveItem(ValuedItem item)
+	/// <summary>Saves an item that is still in the store. Returns false when it was deleted, so it is not brought back.</summary>
+	public bool SaveItem(ValuedItem item)
 	{
 		item.UpdatedAt = DateTimeOffset.Now;
 		lock (_gate)
 		{
-			var index = _items.FindIndex(candidate => candidate.Id == item.Id);
-			if (index < 0)
+			if (!_items.Any(candidate => candidate.Id == item.Id))
 			{
-				_items.Add(item);
+				return false;
 			}
 
 			WriteUnlocked();
 		}
 
 		Changed?.Invoke();
+		return true;
 	}
 
 	public void DeleteItem(Guid id)
@@ -201,6 +223,15 @@ public sealed class CollectionStore
 		return fileName;
 	}
 
+	public void DeletePhoto(string fileName)
+	{
+		var path = Path.Combine(ImageDirectory, Path.GetFileName(fileName));
+		if (File.Exists(path))
+		{
+			File.Delete(path);
+		}
+	}
+
 	void Load()
 	{
 		lock (_gate)
@@ -259,10 +290,10 @@ public sealed class CollectionStore
 	{
 		foreach (var item in items)
 		{
-			var path = ImagePath(item);
-			if (File.Exists(path))
+			DeletePhoto(item.ImageFileName);
+			if (item.HasBox)
 			{
-				File.Delete(path);
+				DeletePhoto(item.BoxImageFileName);
 			}
 		}
 	}

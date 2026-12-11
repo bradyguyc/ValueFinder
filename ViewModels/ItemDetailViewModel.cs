@@ -22,8 +22,19 @@ public partial class ItemDetailViewModel : ObservableObject, IQueryAttributable
 
 	public ObservableCollection<PriceComp> Comps { get; } = [];
 
+	public ObservableCollection<SiteLink> Links { get; } = [];
+
 	[ObservableProperty]
 	string _imagePath = string.Empty;
+
+	[ObservableProperty]
+	string _boxImagePath = string.Empty;
+
+	[ObservableProperty]
+	[NotifyPropertyChangedFor(nameof(ItemOnly))]
+	bool _hasBox;
+
+	public bool ItemOnly => !HasBox;
 
 	[ObservableProperty]
 	string _title = string.Empty;
@@ -101,17 +112,31 @@ public partial class ItemDetailViewModel : ObservableObject, IQueryAttributable
 	void ReadAgain()
 	{
 		_worker.Enqueue(_id, identify: true);
-		Status = "Reading photo";
+		Status = HasBox ? "Reading box and item" : "Reading photo";
 	}
 
 	[RelayCommand]
-	Task OpenEbaySoldAsync() => OpenAsync(MarketplaceLinks.EbaySold(SearchQuery));
+	async Task DeleteAsync()
+	{
+		var photos = HasBox ? "both photos" : "the photo";
+		if (!await Shell.Current.DisplayAlertAsync("Delete item", $"Delete this item, {photos}, and its prices?", "Delete", "Cancel"))
+		{
+			return;
+		}
+
+		_store.DeleteItem(_id);
+		await Shell.Current.GoToAsync("..");
+	}
 
 	[RelayCommand]
-	Task OpenEtsyAsync() => OpenAsync(MarketplaceLinks.Etsy(SearchQuery));
-
-	[RelayCommand]
-	Task OpenAuctionsAsync() => OpenAsync(MarketplaceLinks.LiveAuctioneers(SearchQuery));
+	async Task OpenLinkAsync(SiteLink? link)
+	{
+		var source = link is null ? null : PriceSources.Find(link.SourceId);
+		if (source is not null && !string.IsNullOrWhiteSpace(SearchQuery))
+		{
+			await OpenAsync(source.SearchUrl(SearchQuery));
+		}
+	}
 
 	[RelayCommand]
 	async Task OpenCompAsync(PriceComp? comp)
@@ -146,6 +171,8 @@ public partial class ItemDetailViewModel : ObservableObject, IQueryAttributable
 	void Apply(ValuedItem item)
 	{
 		ImagePath = _store.ImagePath(item);
+		BoxImagePath = _store.BoxImagePath(item) ?? string.Empty;
+		HasBox = item.HasBox;
 		Title = item.Title;
 		Maker = item.Maker;
 		Year = item.Year;
@@ -154,16 +181,25 @@ public partial class ItemDetailViewModel : ObservableObject, IQueryAttributable
 		Notes = item.Notes;
 		Status = string.IsNullOrWhiteSpace(item.Error) ? item.StatusLabel : item.Error;
 		Median = item.Median is decimal median ? median.ToString("C", Dollars) : "—";
-		Range = item.Low is decimal low && item.High is decimal high
-			? low.ToString("C", Dollars) + " – " + high.ToString("C", Dollars)
-			: string.Empty;
+		Range = item.RangeLabel.Length > 0 ? "Range " + item.RangeLabel : string.Empty;
 		PriceNote = item.PriceNote ?? string.Empty;
-		HasLinks = !string.IsNullOrWhiteSpace(item.SearchQuery);
 		Comps.Clear();
 		foreach (var comp in item.Comps)
 		{
 			Comps.Add(comp);
 		}
+
+		Links.Clear();
+		var collection = _store.FindCollection(item.CollectionId);
+		var choices = collection is null || collection.Sources.Count == 0
+			? PriceSources.DefaultsFor(collection?.Hint ?? "collectible")
+			: PriceSources.Normalize(collection.Sources);
+		foreach (var choice in choices.Where(choice => choice.Enabled))
+		{
+			Links.Add(new SiteLink(choice.SourceId, PriceSources.Find(choice.SourceId)!.Name));
+		}
+
+		HasLinks = !string.IsNullOrWhiteSpace(item.SearchQuery) && Links.Count > 0;
 	}
 
 	bool SaveQuiet()
@@ -192,3 +228,5 @@ public partial class ItemDetailViewModel : ObservableObject, IQueryAttributable
 		}
 	}
 }
+
+public sealed record SiteLink(string SourceId, string Name);

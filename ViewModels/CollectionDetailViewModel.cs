@@ -60,6 +60,15 @@ public partial class CollectionDetailViewModel : ObservableObject, IQueryAttribu
 	}
 
 	[RelayCommand]
+	async Task SitesAsync()
+	{
+		if (_collectionId != Guid.Empty)
+		{
+			await Shell.Current.GoToAsync($"{nameof(CollectionSourcesPage)}?collectionId={_collectionId}");
+		}
+	}
+
+	[RelayCommand]
 	async Task OpenAsync(ItemRow row)
 	{
 		await Shell.Current.GoToAsync($"{nameof(ItemDetailPage)}?itemId={row.Id}");
@@ -68,7 +77,7 @@ public partial class CollectionDetailViewModel : ObservableObject, IQueryAttribu
 	[RelayCommand]
 	async Task DeleteAsync(ItemRow row)
 	{
-		var confirm = await Shell.Current.DisplayAlertAsync("Delete item", "Delete this photo and its price?", "Delete", "Cancel");
+		var confirm = await Shell.Current.DisplayAlertAsync("Delete item", "Delete this item, its photos, and its prices?", "Delete", "Cancel");
 		if (!confirm)
 		{
 			return;
@@ -96,7 +105,7 @@ public partial class CollectionDetailViewModel : ObservableObject, IQueryAttribu
 			var row = Items.FirstOrDefault(candidate => candidate.Id == item.Id);
 			if (row is null)
 			{
-				Items.Insert(0, new ItemRow(item, _store.ImagePath(item)));
+				Items.Insert(0, new ItemRow(item, _store));
 			}
 			else
 			{
@@ -114,7 +123,7 @@ public partial class CollectionDetailViewModel : ObservableObject, IQueryAttribu
 		Items.Clear();
 		foreach (var item in _store.ItemsIn(_collectionId))
 		{
-			Items.Add(new ItemRow(item, _store.ImagePath(item)));
+			Items.Add(new ItemRow(item, _store));
 		}
 
 		UpdateBanner();

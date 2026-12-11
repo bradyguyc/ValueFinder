@@ -17,10 +17,15 @@ public sealed record IdentityDraft(
 		var title = lines.FirstOrDefault(line => line.Length > 2) ?? string.Empty;
 		var query = BuildQuery(collection, hint, title);
 		var notes = string.IsNullOrWhiteSpace(ocr)
-			? "No text was visible on the item."
+			? "No text was visible in the photos."
 			: "Read from the photo. Apple Intelligence did not name it.";
 		return new IdentityDraft(title, string.Empty, string.Empty, string.Empty, query, notes, false);
 	}
+
+	/// <summary>Box text first, because a printed box label names the piece more reliably than the piece itself.</summary>
+	public static string JoinText(string boxText, string itemText) => string.Join(
+		'\n',
+		new[] { boxText, itemText }.Select(text => text.Trim()).Where(text => text.Length > 0));
 
 	public static IdentityDraft ParseModelJson(string json, string collection, string hint, string ocr)
 	{

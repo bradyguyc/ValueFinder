@@ -11,11 +11,13 @@ public partial class CollectionsViewModel : ObservableObject
 {
 	readonly CollectionStore _store;
 	readonly ValuationWorker _worker;
+	readonly SourcePlanner _planner;
 
-	public CollectionsViewModel(CollectionStore store, ValuationWorker worker)
+	public CollectionsViewModel(CollectionStore store, ValuationWorker worker, SourcePlanner planner)
 	{
 		_store = store;
 		_worker = worker;
+		_planner = planner;
 	}
 
 	public ObservableCollection<CollectionRow> Collections { get; } = [];
@@ -38,8 +40,9 @@ public partial class CollectionsViewModel : ObservableObject
 			return;
 		}
 
-		_store.AddCollection(name);
+		var collection = _store.AddCollection(name);
 		Reload();
+		_ = _planner.EnsureAsync(collection.Id, CancellationToken.None);
 	}
 
 	[RelayCommand]

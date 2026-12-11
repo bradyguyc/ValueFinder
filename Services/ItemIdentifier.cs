@@ -10,28 +10,35 @@ public sealed class ItemIdentifier
 		return await Task.Run(() => ReadPhoto(imagePath), cancellationToken);
 	}
 
+	/// <summary>
+	/// Names the item. When there is a box photo, the model sees the box first and the item second,
+	/// and text read from the box comes ahead of text read from the item.
+	/// </summary>
 	public async Task<IdentityDraft> IdentifyAsync(
 		string collectionName,
 		string hint,
 		string imagePath,
 		PhotoObservation observation,
+		string? boxImagePath,
+		PhotoObservation boxObservation,
 		CancellationToken cancellationToken)
 	{
 		var json = await Task.Run(
-			() => IdentifyNative(collectionName, hint, imagePath, observation.Text),
+			() => IdentifyNative(collectionName, hint, imagePath, observation.Text, boxImagePath ?? string.Empty, boxObservation.Text),
 			cancellationToken);
+		var text = IdentityDraft.JoinText(boxObservation.Text, observation.Text);
 		if (string.IsNullOrWhiteSpace(json))
 		{
-			return IdentityDraft.FromOcr(collectionName, hint, observation.Text);
+			return IdentityDraft.FromOcr(collectionName, hint, text);
 		}
 
-		return IdentityDraft.ParseModelJson(json, collectionName, hint, observation.Text);
+		return IdentityDraft.ParseModelJson(json, collectionName, hint, text);
 	}
 
-	static string? IdentifyNative(string collection, string hint, string imagePath, string ocr)
+	static string? IdentifyNative(string collection, string hint, string imagePath, string ocr, string boxImagePath, string boxOcr)
 	{
 #if IOS
-		return OnDeviceModel.Identify(collection, hint, imagePath, ocr);
+		return OnDeviceModel.Identify(collection, hint, imagePath, ocr, boxImagePath, boxOcr);
 #else
 		return null;
 #endif
@@ -52,9 +59,9 @@ public readonly record struct PhotoObservation(string Text);
 #if IOS
 static class OnDeviceModel
 {
-	public static string? Identify(string collection, string hint, string imagePath, string ocr)
+	public static string? Identify(string collection, string hint, string imagePath, string ocr, string boxImagePath, string boxOcr)
 	{
-		var pointer = vf_identify_json(collection, hint, imagePath, ocr);
+		var pointer = vf_identify_json(collection, hint, imagePath, ocr, boxImagePath, boxOcr);
 		if (pointer == IntPtr.Zero)
 		{
 			return null;
@@ -75,7 +82,9 @@ static class OnDeviceModel
 		[MarshalAs(UnmanagedType.LPUTF8Str)] string collection,
 		[MarshalAs(UnmanagedType.LPUTF8Str)] string hint,
 		[MarshalAs(UnmanagedType.LPUTF8Str)] string imagePath,
-		[MarshalAs(UnmanagedType.LPUTF8Str)] string ocr);
+		[MarshalAs(UnmanagedType.LPUTF8Str)] string ocr,
+		[MarshalAs(UnmanagedType.LPUTF8Str)] string boxImagePath,
+		[MarshalAs(UnmanagedType.LPUTF8Str)] string boxOcr);
 
 	[DllImport("__Internal", EntryPoint = "vf_free")]
 	static extern void vf_free(IntPtr pointer);

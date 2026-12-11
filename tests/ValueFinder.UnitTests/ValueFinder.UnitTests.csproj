@@ -16,7 +16,9 @@
 	<ItemGroup>
 		<Compile Include="..\..\Services\PriceEstimate.cs" Link="PriceEstimate.cs" />
 		<Compile Include="..\..\Services\IdentityDraft.cs" Link="IdentityDraft.cs" />
-		<Compile Include="..\..\Services\MarketplaceLinks.cs" Link="MarketplaceLinks.cs" />
+		<Compile Include="..\..\Services\PriceSources.cs" Link="PriceSources.cs" />
+		<Compile Include="..\..\Services\PriceSummary.cs" Link="PriceSummary.cs" />
+		<Compile Include="..\..\Models\CollectionModels.cs" Link="CollectionModels.cs" />
 	</ItemGroup>
 
 </Project>

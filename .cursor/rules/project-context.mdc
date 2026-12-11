@@ -9,13 +9,14 @@ alwaysApply: true
 ## Pipeline
 
 - Taking or choosing a photo copies it into app data and enqueues it. The user can take the next photo while earlier ones are still running.
-- `ValuationWorker` handles the queue one item at a time. It reads text with Vision, asks the on-device model to name the item, then looks up current eBay asking prices.
-- The dollar amount is the median of those asking prices. eBay sold, Etsy, and LiveAuctioneers stay as links for the same search.
+- With **Box + item** on, capture asks for the box first, then the item, and queues both as one item. `ValuedItem.ImageFileName` is the item photo and `BoxImageFileName` is the box. The model gets the box as photo 1, and box text is preferred for the exact name and number.
+- `ValuationWorker` handles the queue one item at a time. It reads text with Vision, asks the on-device model to name the item, then reads prices from the collection's enabled sites.
+- Sites are listed in `Services/PriceSources.cs`. `WebPageReader` loads each search page in an off-screen WKWebView and runs `Resources/Raw/price-reader.js`. No marketplace API or credentials are used.
+- Each collection stores its own `Sources` (enabled, primary). `SourcePlanner` asks the on-device model (`vf_recommend_sources_json`) to pick them the first time and falls back to `PriceSources.DefaultsFor`.
+- `PriceSummary` keeps titles that match the search, then shows low, high, and median from primary sites, or from all enabled sites when no primary site matched. Sign-in sites (eBay sold, Heritage, LiveAuctioneers, WorthPoint) are links only.
 - On iOS, `Platforms/iOS/Native/ItemIntelligence.swift` attaches the photo to Apple Intelligence (`FoundationModels`, iOS 27) and returns JSON through `vf_identify_json`. C# frees that pointer with `vf_free`. The simulator and a phone with Apple Intelligence off still keep the photo and fall back to the text read off it.
-- eBay App ID and Cert ID belong in `SecureStorage`. Do not commit them.
-
 ## Layout
 
-- Tabs: Collections, Queue, Settings. Collection detail, capture, and item detail are registered routes.
+- Tabs: Collections, Queue, Settings. Collection detail, collection sites, capture, and item detail are registered routes.
 - Shell pages resolve view models with `ServiceHelper.GetService<T>()`.
 - macOS builds `net11.0-ios` and `net11.0-maccatalyst`. Android joins only with `BuildAndroid=true`.

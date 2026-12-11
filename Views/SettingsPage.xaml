@@ -9,18 +9,22 @@
 
     <ScrollView>
         <VerticalStackLayout Padding="16" Spacing="12">
-            <Label FontAttributes="Bold" FontSize="20" Text="eBay" />
-            <Label Text="Asking prices come from the eBay Browse API. Create a keyset at developer.ebay.com, then paste the App ID (Client ID) and Cert ID." TextColor="{StaticResource Gray600}" />
-            <Label Text="App ID" />
-            <Entry Placeholder="Client ID" Text="{Binding ClientId}" />
-            <Label Text="Cert ID" />
-            <Entry IsPassword="True" Placeholder="Cert ID" Text="{Binding CertId}" />
-            <Label Text="{Binding CertStatus}" TextColor="{StaticResource Gray600}" />
-            <Button Command="{Binding SaveCommand}" Text="Save" />
-            <Label Text="{Binding Message}" />
+            <Label FontAttributes="Bold" FontSize="20" Text="How prices are found" />
+            <Label Text="Each photo is named by Apple Intelligence on this iPhone. The app then opens each price site's search page out of sight, the same way Safari would, and reads the listings. No accounts or keys are needed." TextColor="{StaticResource Gray600}" />
+            <Label Text="Every collection has its own sites. Open a collection and tap Sites to turn sites on or off and mark which are primary. The price shown is the median of the primary sites, with the low to high range below it." TextColor="{StaticResource Gray600}" />
 
-            <Label FontAttributes="Bold" FontSize="20" Text="On this iPhone" />
-            <Label Text="Photos are named by Apple Intelligence on the device. The queue starts as soon as a photo is saved, so the next picture can be taken while the previous one is still being priced. The dollar amount is the median of current eBay asking prices. eBay sold, Etsy, and auction links on each item open those sites for the same search." TextColor="{StaticResource Gray600}" />
+            <Label FontAttributes="Bold" FontSize="20" Text="Sites" />
+            <VerticalStackLayout BindableLayout.ItemsSource="{Binding Sites}" Spacing="10">
+                <BindableLayout.ItemTemplate>
+                    <DataTemplate x:DataType="vm:SiteRow">
+                        <VerticalStackLayout Spacing="2">
+                            <Label FontAttributes="Bold" Text="{Binding Name}" />
+                            <Label Text="{Binding Detail}" />
+                            <Label Text="{Binding Description}" TextColor="{StaticResource Gray600}" />
+                        </VerticalStackLayout>
+                    </DataTemplate>
+                </BindableLayout.ItemTemplate>
+            </VerticalStackLayout>
         </VerticalStackLayout>
     </ScrollView>
 </ContentPage>

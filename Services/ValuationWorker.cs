@@ -10,7 +10,8 @@ public sealed class ValuationWorker : BackgroundService
 {
 	readonly CollectionStore _store;
 	readonly ItemIdentifier _identifier;
-	readonly EbayPriceLookup _prices;
+	readonly PriceLookup _prices;
+	readonly SourcePlanner _planner;
 	readonly ILogger<ValuationWorker> _logger;
 	readonly Channel<Guid> _channel = Channel.CreateUnbounded<Guid>();
 	readonly ConcurrentDictionary<Guid, byte> _queued = new();
@@ -19,16 +20,32 @@ public sealed class ValuationWorker : BackgroundService
 	public ValuationWorker(
 		CollectionStore store,
 		ItemIdentifier identifier,
-		EbayPriceLookup prices,
+		PriceLookup prices,
+		SourcePlanner planner,
 		ILogger<ValuationWorker> logger)
 	{
 		_store = store;
 		_identifier = identifier;
 		_prices = prices;
+		_planner = planner;
 		_logger = logger;
 	}
 
+	int _started;
+
 	public event Action<ValuedItem>? Updated;
+
+	/// <summary>
+	/// Starts reading the queue. MAUI does not run hosted services, so the app calls this once its
+	/// window exists; the hidden price pages need a window to load in.
+	/// </summary>
+	public void EnsureStarted()
+	{
+		if (Interlocked.Exchange(ref _started, 1) == 0)
+		{
+			_ = StartAsync(CancellationToken.None);
+		}
+	}
 
 	public void Enqueue(Guid id, bool identify = true)
 	{
@@ -89,9 +106,20 @@ public sealed class ValuationWorker : BackgroundService
 			item.Status = ItemStatus.Identifying;
 			item.Error = null;
 			Publish(item);
+			var boxPath = _store.BoxImagePath(item) is { } path && File.Exists(path) ? path : null;
+			var boxObservation = boxPath is null
+				? new PhotoObservation(string.Empty)
+				: await _identifier.ReadPhotoAsync(boxPath, cancellationToken);
 			var observation = await _identifier.ReadPhotoAsync(_store.ImagePath(item), cancellationToken);
-			item.OcrText = observation.Text;
-			var identity = await _identifier.IdentifyAsync(collection.Name, collection.Hint, _store.ImagePath(item), observation, cancellationToken);
+			item.OcrText = IdentityDraft.JoinText(boxObservation.Text, observation.Text);
+			var identity = await _identifier.IdentifyAsync(
+				collection.Name,
+				collection.Hint,
+				_store.ImagePath(item),
+				observation,
+				boxPath,
+				boxObservation,
+				cancellationToken);
 			item.Title = identity.Title;
 			item.Maker = identity.Maker;
 			item.Year = identity.Year;
@@ -103,17 +131,26 @@ public sealed class ValuationWorker : BackgroundService
 		item.Status = ItemStatus.Pricing;
 		item.Error = null;
 		Publish(item);
-		var lookup = await _prices.SearchAsync(item.SearchQuery, cancellationToken);
-		var estimate = PriceEstimate.From(lookup.Comps.Select(comp => comp.Price).ToList());
-		item.Comps = lookup.Comps.ToList();
-		item.Low = estimate.Low;
-		item.High = estimate.High;
-		item.Median = estimate.Median;
-		item.PriceNote = lookup.Comps.Count == 0
-			? lookup.Note ?? "No current eBay asking prices matched this search."
-			: "Median of " + lookup.Comps.Count + " current eBay asking prices. Sold listings are linked separately.";
+		var choices = await _planner.EnsureAsync(collection.Id, cancellationToken);
+		var primaryIds = choices.Where(choice => choice.Enabled && choice.Primary).Select(choice => choice.SourceId).ToHashSet();
+		var lookup = await _prices.SearchAsync(item.SearchQuery, choices, cancellationToken);
+		var relevant = PriceSummary.Relevant(lookup.Comps, item.SearchQuery);
+		var summary = PriceSummary.From(relevant, primaryIds);
+		item.Comps = relevant
+			.OrderBy(comp => comp.Outlier)
+			.ThenByDescending(comp => primaryIds.Contains(comp.SourceId))
+			.ThenBy(comp => comp.Price)
+			.ToList();
+		item.Low = summary.Estimate.Low;
+		item.High = summary.Estimate.High;
+		item.Median = summary.Estimate.Median;
+		item.PriceNote = string.IsNullOrWhiteSpace(item.SearchQuery)
+			? "There is no search to price yet. Add one and refresh prices."
+			: !choices.Any(choice => choice.Enabled && PriceSources.Find(choice.SourceId) is { CanRead: true })
+				? "No price sites are turned on for this collection. Choose some under Sites."
+				: summary.Note;
 		item.Status = ItemStatus.Ready;
-		item.Currency = lookup.Comps.FirstOrDefault()?.Currency ?? "USD";
+		item.Currency = "USD";
 		Publish(item);
 	}
 
@@ -132,7 +169,9 @@ public sealed class ValuationWorker : BackgroundService
 
 	void Publish(ValuedItem item)
 	{
-		_store.SaveItem(item);
-		Updated?.Invoke(item);
+		if (_store.SaveItem(item))
+		{
+			Updated?.Invoke(item);
+		}
 	}
 }

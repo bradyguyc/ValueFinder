@@ -20,12 +20,29 @@ public sealed class ItemCollection
 
 	public string Hint { get; set; } = "collectible";
 
+	public List<SourceChoice> Sources { get; set; } = [];
+
+	public string SourcesReason { get; set; } = string.Empty;
+
 	public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.Now;
+}
+
+public sealed class SourceChoice
+{
+	public string SourceId { get; set; } = string.Empty;
+
+	public bool Enabled { get; set; }
+
+	public bool Primary { get; set; }
 }
 
 public sealed class PriceComp
 {
-	public string Source { get; set; } = "eBay";
+	public string Source { get; set; } = string.Empty;
+
+	public string SourceId { get; set; } = string.Empty;
+
+	public bool Sold { get; set; }
 
 	public string Title { get; set; } = string.Empty;
 
@@ -37,8 +54,14 @@ public sealed class PriceComp
 
 	public string Condition { get; set; } = string.Empty;
 
+	/// <summary>Left out of the range and median because it is far above the other prices.</summary>
+	public bool Outlier { get; set; }
+
 	[JsonIgnore]
 	public string PriceLabel => Price.ToString("C", CultureInfo.GetCultureInfo("en-US"));
+
+	[JsonIgnore]
+	public string SourceLabel => Source + (Sold ? " · sold" : " · asking") + (Outlier ? " · left out (high)" : string.Empty);
 }
 
 public sealed class ValuedItem
@@ -48,6 +71,9 @@ public sealed class ValuedItem
 	public Guid CollectionId { get; set; }
 
 	public string ImageFileName { get; set; } = string.Empty;
+
+	/// <summary>Photo of the item's box, taken before the item photo. Empty when there is no box photo.</summary>
+	public string BoxImageFileName { get; set; } = string.Empty;
 
 	public ItemStatus Status { get; set; } = ItemStatus.Queued;
 
@@ -98,6 +124,14 @@ public sealed class ValuedItem
 	public string PriceLabel => Median is decimal median
 		? median.ToString("C", CultureInfo.GetCultureInfo("en-US"))
 		: StatusLabel;
+
+	[JsonIgnore]
+	public string RangeLabel => Low is decimal low && High is decimal high
+		? low.ToString("C", CultureInfo.GetCultureInfo("en-US")) + " – " + high.ToString("C", CultureInfo.GetCultureInfo("en-US"))
+		: string.Empty;
+
+	[JsonIgnore]
+	public bool HasBox => !string.IsNullOrWhiteSpace(BoxImageFileName);
 
 	[JsonIgnore]
 	public bool IsWorking => Status is ItemStatus.Queued or ItemStatus.Identifying or ItemStatus.Pricing;

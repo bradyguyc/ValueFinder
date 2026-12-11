@@ -27,6 +27,14 @@ public partial class ItemDetailPage : ContentPage
 		base.OnDisappearing();
 	}
 
+	void OnOpenLink(object? sender, EventArgs e)
+	{
+		if (sender is BindableObject { BindingContext: SiteLink link })
+		{
+			_viewModel.OpenLinkCommand.Execute(link);
+		}
+	}
+
 	void OnOpenComp(object? sender, TappedEventArgs e)
 	{
 		if (sender is BindableObject { BindingContext: PriceComp comp })

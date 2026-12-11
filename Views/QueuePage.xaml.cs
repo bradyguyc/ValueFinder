@@ -26,6 +26,14 @@ public partial class QueuePage : ContentPage
 		base.OnDisappearing();
 	}
 
+	void OnDelete(object? sender, EventArgs e)
+	{
+		if (sender is BindableObject { BindingContext: ItemRow row })
+		{
+			_viewModel.DeleteCommand.Execute(row);
+		}
+	}
+
 	void OnOpen(object? sender, TappedEventArgs e)
 	{
 		if (sender is BindableObject { BindingContext: ItemRow row })

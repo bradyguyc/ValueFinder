@@ -17,17 +17,39 @@
         </CollectionView.EmptyView>
         <CollectionView.ItemTemplate>
             <DataTemplate x:DataType="vm:ItemRow">
-                <Grid Margin="16,8" ColumnDefinitions="72,*" ColumnSpacing="12">
-                    <Grid.GestureRecognizers>
-                        <TapGestureRecognizer Tapped="OnOpen" />
-                    </Grid.GestureRecognizers>
-                    <Image Aspect="AspectFill" HeightRequest="72" WidthRequest="72" Source="{Binding ImagePath}" />
-                    <VerticalStackLayout Grid.Column="1" Spacing="2" VerticalOptions="Center">
-                        <Label FontAttributes="Bold" LineBreakMode="TailTruncation" Text="{Binding Title}" />
-                        <Label LineBreakMode="TailTruncation" Text="{Binding Detail}" TextColor="{StaticResource Gray600}" />
-                        <Label Text="{Binding PriceLabel}" />
-                    </VerticalStackLayout>
-                </Grid>
+                <SwipeView>
+                    <SwipeView.RightItems>
+                        <SwipeItems>
+                            <SwipeItem Text="Delete" BackgroundColor="#9B3A3A" Invoked="OnDelete" />
+                        </SwipeItems>
+                    </SwipeView.RightItems>
+                    <Grid Margin="16,8" ColumnDefinitions="72,*" ColumnSpacing="12">
+                        <Grid.GestureRecognizers>
+                            <TapGestureRecognizer Tapped="OnOpen" />
+                        </Grid.GestureRecognizers>
+                        <Grid HeightRequest="72" WidthRequest="72">
+                            <Image Aspect="AspectFill" Source="{Binding ImagePath}" />
+                            <Border
+                                Margin="2"
+                                Padding="0"
+                                HeightRequest="30"
+                                HorizontalOptions="End"
+                                IsVisible="{Binding HasBox}"
+                                Stroke="White"
+                                StrokeShape="RoundRectangle 4"
+                                StrokeThickness="2"
+                                VerticalOptions="End"
+                                WidthRequest="30">
+                                <Image Aspect="AspectFill" Source="{Binding BoxImagePath}" />
+                            </Border>
+                        </Grid>
+                        <VerticalStackLayout Grid.Column="1" Spacing="2" VerticalOptions="Center">
+                            <Label FontAttributes="Bold" LineBreakMode="TailTruncation" Text="{Binding Title}" />
+                            <Label LineBreakMode="TailTruncation" Text="{Binding Detail}" TextColor="{StaticResource Gray600}" />
+                            <Label Text="{Binding PriceLabel}" />
+                        </VerticalStackLayout>
+                    </Grid>
+                </SwipeView>
             </DataTemplate>
         </CollectionView.ItemTemplate>
     </CollectionView>
