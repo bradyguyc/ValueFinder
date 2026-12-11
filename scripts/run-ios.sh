@@ -160,6 +160,39 @@ PY
 	rm -f "$json_file"
 }
 
+find_mlaunch() {
+	local matches=("${DOTNET_ROOT:-$HOME/.dotnet}"/packs/Microsoft.iOS.Sdk.net11.0_*/*/tools/bin/mlaunch(N))
+	(( ${#matches} )) && print -r -- "${matches[-1]}"
+}
+
+# Wi-Fi tunnels drop when the phone sleeps; asking for device details reopens one.
+connect_device() {
+	local attempt
+	for attempt in 1 2 3; do
+		if xcrun devicectl device info details --device "$DEVICE_ID" >/dev/null 2>&1; then
+			return 0
+		fi
+		echo "Waiting for the iPhone connection (attempt $attempt of 3). Keep it unlocked and on the same Wi-Fi..."
+		sleep 3
+	done
+	return 1
+}
+
+install_on_device() {
+	local app_bundle="$1" mlaunch attempt
+	for attempt in 1 2; do
+		xcrun devicectl device install app --device "$DEVICE_ID" "$app_bundle" && return 0
+		echo "devicectl install failed (attempt $attempt of 2); reconnecting..."
+		connect_device || true
+	done
+	mlaunch="$(find_mlaunch)"
+	if [[ -n "$mlaunch" ]]; then
+		echo "Retrying install with mlaunch..."
+		"$mlaunch" --installdev "$app_bundle/" --devname "$DEVICE_ID" && return 0
+	fi
+	return 1
+}
+
 run_device() {
 	local rid=ios-arm64
 	local app_bundle="bin/$CONFIGURATION/net11.0-ios/$rid/ValueFinder.app"
@@ -178,8 +211,18 @@ run_device() {
 	[[ "$DO_BUILD" == true ]] && build "$rid"
 	require_app_bundle "$app_bundle"
 
+	if ! connect_device; then
+		echo "Could not reach the iPhone over the network."
+		echo "Unlock it and keep the screen on, make sure it is on the same Wi-Fi as this Mac, then run again."
+		echo "If it keeps failing, plug it in by USB once to refresh the pairing."
+		exit 1
+	fi
+
 	echo "Installing on $DEVICE_ID..."
-	xcrun devicectl device install app --device "$DEVICE_ID" "$app_bundle"
+	if ! install_on_device "$app_bundle"; then
+		echo "Install failed. Unlock the iPhone, keep the screen on, and run again."
+		exit 1
+	fi
 
 	echo "Launching $APP_ID..."
 	local launch_args=(device process launch --terminate-existing --device "$DEVICE_ID")
