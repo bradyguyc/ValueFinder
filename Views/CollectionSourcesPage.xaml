@@ -9,10 +9,19 @@
 
     <ScrollView>
         <VerticalStackLayout Padding="16" Spacing="12">
-            <Label Text="{Binding Reason}" TextColor="{StaticResource Gray600}" />
             <Label Text="{Binding Message}" />
 
+            <Label FontAttributes="Bold" FontSize="20" Text="Item codes" />
+            <Label Text="A short prefix for this collection. Each photo gets its own code, such as SB-001." TextColor="{StaticResource Gray600}" />
+            <Entry
+                MaxLength="8"
+                Placeholder="SB"
+                Text="{Binding ItemPrefix}"
+                TextTransform="Uppercase" />
+            <Label Text="{Binding PrefixExample}" TextColor="{StaticResource Gray600}" />
+
             <Label FontAttributes="Bold" FontSize="20" Text="Read prices from" />
+            <Label Text="{Binding Reason}" TextColor="{StaticResource Gray600}" />
             <Label Text="Primary sites set the price and range. Other sites you turn on are still shown with each item." TextColor="{StaticResource Gray600}" />
             <VerticalStackLayout BindableLayout.ItemsSource="{Binding Readable}" Spacing="10">
                 <BindableLayout.ItemTemplate>

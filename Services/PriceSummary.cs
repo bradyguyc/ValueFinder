@@ -1,44 +1,35 @@
 using System.Globalization;
-using System.Text.RegularExpressions;
 using ValueFinder.Models;
 
 namespace ValueFinder.Services;
 
 public sealed record PriceSummary(
-	PriceEstimate Estimate,
-	IReadOnlyList<PriceComp> Basis,
+	PriceEstimate MedianEstimate,
+	PriceEstimate RangeEstimate,
+	IReadOnlyList<PriceComp> MedianBasis,
 	bool UsedPrimary,
 	string Note)
 {
 	static readonly CultureInfo Dollars = CultureInfo.GetCultureInfo("en-US");
-	static readonly HashSet<string> Filler = ["the", "and", "with", "for", "from", "new", "vintage", "used", "box", "boxed"];
-	static readonly Regex Lot = new(@"\b(lot|lots|bundle|collection of)\b", RegexOptions.IgnoreCase | RegexOptions.Compiled);
 
 	/// <summary>
-	/// Keeps listings whose titles share at least half of the search's words, so a search for one
-	/// church does not average in every Department 56 building. Lots are dropped unless asked for.
+	/// Keeps listings that are the exact item. The same listing often shows up on more than one site,
+	/// such as an eBay listing repeated in Google Shopping, so each title and price is counted once.
+	/// Google shortens titles, so only the start of the title is compared.
 	/// </summary>
-	public static List<PriceComp> Relevant(IEnumerable<PriceComp> comps, string query)
+	public static List<PriceComp> Relevant(IEnumerable<PriceComp> comps, ItemMatch match)
 	{
-		var words = Words(query);
-		var needed = (int)Math.Ceiling(words.Count / 2.0);
-		var wantsLot = Lot.IsMatch(query);
 		var seen = new HashSet<string>();
 		var kept = new List<PriceComp>();
 		foreach (var comp in comps)
 		{
-			if (comp.Price <= 0 || (!wantsLot && Lot.IsMatch(comp.Title)))
+			if (comp.Price <= 0 || !match.Matches(comp.Title))
 			{
 				continue;
 			}
 
-			var titleWords = Words(comp.Title);
-			if (words.Count > 0 && words.Count(titleWords.Contains) < needed)
-			{
-				continue;
-			}
-
-			if (seen.Add(comp.SourceId + "|" + comp.Title.ToLowerInvariant() + "|" + comp.Price))
+			var letters = new string(comp.Title.ToLowerInvariant().Where(char.IsLetterOrDigit).ToArray());
+			if (seen.Add(letters[..Math.Min(letters.Length, 40)] + "|" + comp.Price))
 			{
 				kept.Add(comp);
 			}
@@ -48,9 +39,9 @@ public sealed record PriceSummary(
 	}
 
 	/// <summary>
-	/// The range and median come from primary sites. If none of them matched, every matched
-	/// listing is used and the note says so. Unusually high prices are marked <see cref="PriceComp.Outlier"/>
-	/// and left out of the range and median.
+	/// The median comes from primary sites when any primary site matched an exact listing; otherwise
+	/// every exact match is used. The low–high range always spans all exact matches (after unusually
+	/// high prices are left out), so it matches the listings shown on the item page.
 	/// </summary>
 	public static PriceSummary From(IReadOnlyList<PriceComp> relevant, IReadOnlySet<string> primaryIds)
 	{
@@ -59,30 +50,38 @@ public sealed record PriceSummary(
 			comp.Outlier = false;
 		}
 
-		var primary = relevant.Where(comp => primaryIds.Contains(comp.SourceId)).ToList();
-		var usedPrimary = primary.Count > 0;
-		var candidates = usedPrimary ? primary : relevant.ToList();
-		var cutoff = HighCutoff(candidates.Select(comp => comp.Price).ToList());
-		var basis = new List<PriceComp>();
+		var cutoff = HighCutoff(relevant.Select(comp => comp.Price).ToList());
+		var inRange = new List<PriceComp>();
 		var outliers = new List<PriceComp>();
-		foreach (var comp in candidates)
+		foreach (var comp in relevant)
 		{
-			(comp.Price > cutoff ? outliers : basis).Add(comp);
+			if (comp.Price > cutoff)
+			{
+				comp.Outlier = true;
+				outliers.Add(comp);
+			}
+			else
+			{
+				inRange.Add(comp);
+			}
 		}
 
-		foreach (var comp in outliers)
-		{
-			comp.Outlier = true;
-		}
-
-		var estimate = PriceEstimate.From(basis.Select(comp => comp.Price).ToList());
-		return new PriceSummary(estimate, basis, usedPrimary, Describe(estimate, basis, outliers, usedPrimary, primaryIds.Count > 0));
+		var primaryInRange = inRange.Where(comp => primaryIds.Contains(comp.SourceId)).ToList();
+		var usedPrimary = primaryInRange.Count > 0;
+		var medianBasis = usedPrimary ? primaryInRange : inRange;
+		var rangeEstimate = PriceEstimate.From(inRange.Select(comp => comp.Price).ToList());
+		var medianEstimate = PriceEstimate.From(medianBasis.Select(comp => comp.Price).ToList());
+		return new PriceSummary(
+			medianEstimate,
+			rangeEstimate,
+			medianBasis,
+			usedPrimary,
+			Describe(medianEstimate, rangeEstimate, medianBasis, inRange, outliers, usedPrimary, primaryIds.Count > 0));
 	}
 
 	/// <summary>
 	/// Prices above this are left out: the upper quartile plus 1.5 times the spread between quartiles
-	/// (Tukey's fence). With three prices there are no useful quartiles, so anything over three times the
-	/// median is left out instead. Fewer than three prices are all kept.
+	/// (Tukey's fence). Fewer than three prices are all kept.
 	/// </summary>
 	internal static decimal HighCutoff(IReadOnlyList<decimal> prices)
 	{
@@ -92,11 +91,6 @@ public sealed record PriceSummary(
 		}
 
 		var sorted = prices.OrderBy(price => price).ToArray();
-		if (sorted.Length == 3)
-		{
-			return sorted[1] * 3m;
-		}
-
 		var q1 = Quantile(sorted, 0.25m);
 		var q3 = Quantile(sorted, 0.75m);
 		return q3 + 1.5m * (q3 - q1);
@@ -110,19 +104,27 @@ public sealed record PriceSummary(
 		return sorted[lower] + (sorted[upper] - sorted[lower]) * (position - lower);
 	}
 
-	static string Describe(PriceEstimate estimate, IReadOnlyList<PriceComp> basis, IReadOnlyList<PriceComp> outliers, bool usedPrimary, bool hasPrimary)
+	static string Describe(
+		PriceEstimate median,
+		PriceEstimate range,
+		IReadOnlyList<PriceComp> medianBasis,
+		IReadOnlyList<PriceComp> rangeBasis,
+		IReadOnlyList<PriceComp> outliers,
+		bool usedPrimary,
+		bool hasPrimary)
 	{
-		if (estimate.Median is null)
+		if (median.Median is null || range.Low is null || range.High is null)
 		{
-			return "No listings matched this search. Try editing the search and refreshing prices.";
+			return "No listings matched this exact item. Check the name and item number, then refresh prices.";
 		}
 
-		var names = basis.Select(comp => comp.Source).Distinct().ToList();
-		var sold = basis.Count(comp => comp.Sold);
-		var kind = sold == basis.Count ? "sold" : sold == 0 ? "asking" : "sold and asking";
-		var note = "Median of " + basis.Count + " " + kind + (basis.Count == 1 ? " price" : " prices")
+		var names = medianBasis.Select(comp => comp.Source).Distinct().ToList();
+		var sold = medianBasis.Count(comp => comp.Sold);
+		var kind = sold == medianBasis.Count ? "sold" : sold == 0 ? "asking" : "sold and asking";
+		var note = "Median of " + medianBasis.Count + " " + kind + (medianBasis.Count == 1 ? " price" : " prices")
 			+ " from " + Join(names) + ". Range "
-			+ estimate.Low!.Value.ToString("C", Dollars) + " to " + estimate.High!.Value.ToString("C", Dollars) + ".";
+			+ range.Low.Value.ToString("C", Dollars) + " to " + range.High.Value.ToString("C", Dollars)
+			+ " across " + rangeBasis.Count + " exact match" + (rangeBasis.Count == 1 ? "" : "es") + ".";
 		if (outliers.Count > 0)
 		{
 			note += " Left out " + (outliers.Count == 1 ? "1 unusually high price" : outliers.Count + " unusually high prices")
@@ -131,7 +133,7 @@ public sealed record PriceSummary(
 
 		if (hasPrimary && !usedPrimary)
 		{
-			note += " None of the primary sites matched, so every site was used.";
+			note += " None of the primary sites matched for the median, so every site was used.";
 		}
 
 		return note;
@@ -144,10 +146,4 @@ public sealed record PriceSummary(
 		2 => names[0] + " and " + names[1],
 		_ => string.Join(", ", names.Take(names.Count - 1)) + ", and " + names[^1]
 	};
-
-	static HashSet<string> Words(string text) =>
-		Regex.Matches(text.ToLowerInvariant(), "[a-z0-9]+")
-			.Select(match => match.Value)
-			.Where(word => (word.Length >= 3 || word.Any(char.IsDigit)) && !Filler.Contains(word))
-			.ToHashSet();
 }

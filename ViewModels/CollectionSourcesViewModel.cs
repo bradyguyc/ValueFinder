@@ -29,6 +29,12 @@ public partial class CollectionSourcesViewModel : ObservableObject, IQueryAttrib
 	string _title = "Sites";
 
 	[ObservableProperty]
+	string _itemPrefix = string.Empty;
+
+	[ObservableProperty]
+	string _prefixExample = string.Empty;
+
+	[ObservableProperty]
 	string _reason = string.Empty;
 
 	[ObservableProperty]
@@ -54,7 +60,7 @@ public partial class CollectionSourcesViewModel : ObservableObject, IQueryAttrib
 			return;
 		}
 
-		Title = collection.Name + " sites";
+		Title = collection.Name;
 		Message = string.Empty;
 		if (collection.Sources.Count == 0)
 		{
@@ -92,6 +98,27 @@ public partial class CollectionSourcesViewModel : ObservableObject, IQueryAttrib
 
 	bool CanRecommend() => !IsBusy;
 
+	partial void OnItemPrefixChanged(string value)
+	{
+		if (_loading)
+		{
+			return;
+		}
+
+		var collection = _store.FindCollection(_collectionId);
+		if (collection is null)
+		{
+			return;
+		}
+
+		collection.ItemPrefix = ItemCollection.NormalizePrefix(value);
+		_store.SaveCollection(collection);
+		PrefixExample = "Next photo will be " + ItemCollection.FormatCode(collection.ItemPrefix, collection.NextItemNumber) + ".";
+		Message = string.IsNullOrEmpty(collection.ItemPrefix)
+			? "Saved. Add a prefix so new photos get codes like SB-001."
+			: "Saved. Existing codes stay as they are; new photos use " + collection.ItemPrefix + ".";
+	}
+
 	[RelayCommand]
 	void Reprice()
 	{
@@ -115,6 +142,10 @@ public partial class CollectionSourcesViewModel : ObservableObject, IQueryAttrib
 		}
 
 		_loading = true;
+		ItemPrefix = collection.ItemPrefix;
+		PrefixExample = string.IsNullOrEmpty(collection.ItemPrefix)
+			? "Add a short prefix such as SB. New photos get SB-001, SB-002, and so on."
+			: "Next photo will be " + ItemCollection.FormatCode(collection.ItemPrefix, collection.NextItemNumber) + ".";
 		Reason = collection.SourcesReason;
 		Readable.Clear();
 		Links.Clear();

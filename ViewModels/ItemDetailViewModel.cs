@@ -34,7 +34,22 @@ public partial class ItemDetailViewModel : ObservableObject, IQueryAttributable
 	[NotifyPropertyChangedFor(nameof(ItemOnly))]
 	bool _hasBox;
 
-	public bool ItemOnly => !HasBox;
+	[ObservableProperty]
+	[NotifyPropertyChangedFor(nameof(ItemOnly))]
+	bool _hasExtraPages;
+
+	[ObservableProperty]
+	int _pageCount = 1;
+
+	public ObservableCollection<PhotoFrame> PageImages { get; } = [];
+
+	public bool ItemOnly => !HasBox && !HasExtraPages;
+
+	[ObservableProperty]
+	[NotifyPropertyChangedFor(nameof(HasCode))]
+	string _code = string.Empty;
+
+	public bool HasCode => !string.IsNullOrWhiteSpace(Code);
 
 	[ObservableProperty]
 	string _title = string.Empty;
@@ -65,6 +80,12 @@ public partial class ItemDetailViewModel : ObservableObject, IQueryAttributable
 
 	[ObservableProperty]
 	string _priceNote = string.Empty;
+
+	[ObservableProperty]
+	[NotifyPropertyChangedFor(nameof(HasAdvice))]
+	string _advice = string.Empty;
+
+	public bool HasAdvice => !string.IsNullOrWhiteSpace(Advice);
 
 	[ObservableProperty]
 	bool _hasLinks;
@@ -112,13 +133,13 @@ public partial class ItemDetailViewModel : ObservableObject, IQueryAttributable
 	void ReadAgain()
 	{
 		_worker.Enqueue(_id, identify: true);
-		Status = HasBox ? "Reading box and item" : "Reading photo";
+		Status = HasExtraPages ? "Reading album pages" : HasBox ? "Reading box and item" : "Reading photo";
 	}
 
 	[RelayCommand]
 	async Task DeleteAsync()
 	{
-		var photos = HasBox ? "both photos" : "the photo";
+		var photos = PageCount <= 1 ? "the photo" : PageCount == 2 && HasBox ? "both photos" : PageCount + " photos";
 		if (!await Shell.Current.DisplayAlertAsync("Delete item", $"Delete this item, {photos}, and its prices?", "Delete", "Cancel"))
 		{
 			return;
@@ -170,15 +191,31 @@ public partial class ItemDetailViewModel : ObservableObject, IQueryAttributable
 
 	void Apply(ValuedItem item)
 	{
+		var collectionForName = _store.FindCollection(item.CollectionId);
+		if (collectionForName is not null && IdentityDraft.RepairTitle(item, collectionForName.Name, collectionForName.Hint))
+		{
+			_store.SaveItem(item);
+		}
+
 		ImagePath = _store.ImagePath(item);
 		BoxImagePath = _store.BoxImagePath(item) ?? string.Empty;
 		HasBox = item.HasBox;
+		HasExtraPages = item.HasExtraPages;
+		PageCount = item.PageCount + (item.HasBox ? 1 : 0);
+		PageImages.Clear();
+		var pages = _store.PagePaths(item);
+		for (var index = 0; index < pages.Count; index++)
+		{
+			PageImages.Add(new PhotoFrame(pages[index], "Page " + (index + 1)));
+		}
+		Code = item.Code;
 		Title = item.Title;
 		Maker = item.Maker;
 		Year = item.Year;
 		Edition = item.Edition;
 		SearchQuery = item.SearchQuery;
 		Notes = item.Notes;
+		Advice = item.Advice;
 		Status = string.IsNullOrWhiteSpace(item.Error) ? item.StatusLabel : item.Error;
 		Median = item.Median is decimal median ? median.ToString("C", Dollars) : "—";
 		Range = item.RangeLabel.Length > 0 ? "Range " + item.RangeLabel : string.Empty;
@@ -216,6 +253,7 @@ public partial class ItemDetailViewModel : ObservableObject, IQueryAttributable
 		item.Edition = Edition.Trim();
 		item.SearchQuery = SearchQuery.Trim();
 		item.Notes = Notes.Trim();
+		item.Advice = Advice.Trim();
 		_store.SaveItem(item);
 		return true;
 	}
@@ -230,3 +268,5 @@ public partial class ItemDetailViewModel : ObservableObject, IQueryAttributable
 }
 
 public sealed record SiteLink(string SourceId, string Name);
+
+public sealed record PhotoFrame(string ImagePath, string Caption);

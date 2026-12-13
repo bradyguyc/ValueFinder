@@ -106,26 +106,57 @@ public sealed class ValuationWorker : BackgroundService
 			item.Status = ItemStatus.Identifying;
 			item.Error = null;
 			Publish(item);
-			var boxPath = _store.BoxImagePath(item) is { } path && File.Exists(path) ? path : null;
+			var pagePaths = _store.PagePaths(item);
+			var pageObservations = new List<PhotoObservation>(pagePaths.Count);
+			foreach (var pagePath in pagePaths)
+			{
+				pageObservations.Add(await _identifier.ReadPhotoAsync(pagePath, cancellationToken));
+			}
+
+			var boxPath = _store.BoxImagePath(item) is { } found && File.Exists(found) ? found : null;
 			var boxObservation = boxPath is null
 				? new PhotoObservation(string.Empty)
 				: await _identifier.ReadPhotoAsync(boxPath, cancellationToken);
-			var observation = await _identifier.ReadPhotoAsync(_store.ImagePath(item), cancellationToken);
-			item.OcrText = IdentityDraft.JoinText(boxObservation.Text, observation.Text);
+			var observation = pageObservations.Count > 0
+				? pageObservations[0]
+				: await _identifier.ReadPhotoAsync(_store.ImagePath(item), cancellationToken);
+			var pageText = string.Join('\n', pageObservations.Select(page => page.Text));
+			item.OcrText = IdentityDraft.JoinText(boxObservation.Text, pageText.Length > 0 ? pageText : observation.Text);
+			var extras = new List<PagePhoto>();
+			for (var index = 1; index < pagePaths.Count && index < pageObservations.Count; index++)
+			{
+				extras.Add(new PagePhoto(pagePaths[index], pageObservations[index].Text));
+			}
+
 			var identity = await _identifier.IdentifyAsync(
 				collection.Name,
 				collection.Hint,
-				_store.ImagePath(item),
+				CollectionGuide.ModelInstruction(collection.Hint),
+				pagePaths.Count > 0 ? pagePaths[0] : _store.ImagePath(item),
 				observation,
 				boxPath,
 				boxObservation,
+				extras,
 				cancellationToken);
 			item.Title = identity.Title;
 			item.Maker = identity.Maker;
-			item.Year = identity.Year;
-			item.Edition = identity.Edition;
+			item.Year = ItemMatch.PrintedYear(item.OcrText) ?? identity.Year;
+			item.Edition = ItemMatch.PrintedNumber(item.OcrText) is { } printed && !identity.Edition.Contains(printed)
+				? printed
+				: identity.Edition;
 			item.SearchQuery = identity.SearchQuery;
 			item.Notes = identity.Notes;
+			if (collection.Hint == "coin")
+			{
+				CoinHints.Apply(item);
+				var facts = CoinAdvice.Read(item);
+				var modelNote = await _identifier.DescribeCoinAsync(facts.Prompt, cancellationToken);
+				item.Advice = CoinAdvice.Compose(modelNote, facts);
+			}
+		}
+		else if (collection.Hint == "coin")
+		{
+			CoinHints.Apply(item);
 		}
 
 		item.Status = ItemStatus.Pricing;
@@ -134,21 +165,32 @@ public sealed class ValuationWorker : BackgroundService
 		var choices = await _planner.EnsureAsync(collection.Id, cancellationToken);
 		var primaryIds = choices.Where(choice => choice.Enabled && choice.Primary).Select(choice => choice.SourceId).ToHashSet();
 		var lookup = await _prices.SearchAsync(item.SearchQuery, choices, cancellationToken);
-		var relevant = PriceSummary.Relevant(lookup.Comps, item.SearchQuery);
+		var comps = lookup.Comps.ToList();
+		if (ItemMatch.NumberQuery(item, collection) is { } numberQuery
+			&& !string.Equals(numberQuery, item.SearchQuery, StringComparison.OrdinalIgnoreCase))
+		{
+			var byNumber = await _prices.SearchAsync(numberQuery, choices, cancellationToken);
+			comps.InsertRange(0, byNumber.Comps);
+		}
+
+		var match = ItemMatch.For(item, collection);
+		var relevant = PriceSummary.Relevant(comps, match);
 		var summary = PriceSummary.From(relevant, primaryIds);
 		item.Comps = relevant
 			.OrderBy(comp => comp.Outlier)
 			.ThenByDescending(comp => primaryIds.Contains(comp.SourceId))
 			.ThenBy(comp => comp.Price)
 			.ToList();
-		item.Low = summary.Estimate.Low;
-		item.High = summary.Estimate.High;
-		item.Median = summary.Estimate.Median;
+		item.Low = summary.RangeEstimate.Low;
+		item.High = summary.RangeEstimate.High;
+		item.Median = summary.MedianEstimate.Median;
 		item.PriceNote = string.IsNullOrWhiteSpace(item.SearchQuery)
 			? "There is no search to price yet. Add one and refresh prices."
 			: !choices.Any(choice => choice.Enabled && PriceSources.Find(choice.SourceId) is { CanRead: true })
 				? "No price sites are turned on for this collection. Choose some under Sites."
-				: summary.Note;
+				: !match.CanMatch
+					? "The exact item is not known yet. Add its name or the item number from the box, then refresh prices."
+					: summary.Note;
 		item.Status = ItemStatus.Ready;
 		item.Currency = "USD";
 		Publish(item);

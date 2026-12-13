@@ -14,6 +14,18 @@
 
     <ScrollView>
         <VerticalStackLayout Padding="16" Spacing="12">
+            <ScrollView HeightRequest="240" IsVisible="{Binding HasExtraPages}" Orientation="Horizontal">
+                <HorizontalStackLayout BindableLayout.ItemsSource="{Binding PageImages}" Spacing="8">
+                    <BindableLayout.ItemTemplate>
+                        <DataTemplate x:DataType="vm:PhotoFrame">
+                            <VerticalStackLayout Spacing="4" WidthRequest="160">
+                                <Image Aspect="AspectFit" HeightRequest="200" Source="{Binding ImagePath}" />
+                                <Label FontSize="12" HorizontalTextAlignment="Center" Text="{Binding Caption}" TextColor="{StaticResource Gray600}" />
+                            </VerticalStackLayout>
+                        </DataTemplate>
+                    </BindableLayout.ItemTemplate>
+                </HorizontalStackLayout>
+            </ScrollView>
             <Image Aspect="AspectFit" HeightRequest="280" IsVisible="{Binding ItemOnly}" Source="{Binding ImagePath}" />
             <Grid ColumnDefinitions="*,*" ColumnSpacing="8" IsVisible="{Binding HasBox}" RowDefinitions="Auto,Auto">
                 <Image Aspect="AspectFit" HeightRequest="200" Source="{Binding BoxImagePath}" />
@@ -21,10 +33,25 @@
                 <Label Grid.Row="1" FontSize="12" HorizontalTextAlignment="Center" Text="Box" TextColor="{StaticResource Gray600}" />
                 <Label Grid.Row="1" Grid.Column="1" FontSize="12" HorizontalTextAlignment="Center" Text="Item" TextColor="{StaticResource Gray600}" />
             </Grid>
-            <Label FontSize="32" FontAttributes="Bold" Text="{Binding Median}" />
-            <Label Text="{Binding Range}" TextColor="{StaticResource Gray600}" />
+            <Label FontAttributes="Bold" FontSize="20" IsVisible="{Binding HasCode}" Text="{Binding Code}" />
+            <Label FontSize="12" Text="Median" TextColor="{StaticResource Gray600}" />
+            <Label FontAttributes="Bold" FontSize="32" Text="{Binding Median}" />
+            <Label LineBreakMode="WordWrap" Text="{Binding Range}" TextColor="{StaticResource Gray600}" />
             <Label Text="{Binding Status}" />
             <Label Text="{Binding PriceNote}" TextColor="{StaticResource Gray600}" />
+            <Label FontAttributes="Bold" IsVisible="{Binding HasAdvice}" Text="Collector note" />
+            <Editor AutoSize="TextChanges" IsVisible="{Binding HasAdvice}" Text="{Binding Advice}" />
+
+            <Border
+                Padding="12"
+                IsVisible="{Binding HasBox}"
+                StrokeShape="RoundRectangle 12"
+                StrokeThickness="1">
+                <Label
+                    LineBreakMode="WordWrap"
+                    Text="Check the item number and year against the box. Gold print is often misread. If they are wrong, fix them and tap Refresh prices. Prices are matched by item number first."
+                    TextColor="{StaticResource Gray600}" />
+            </Border>
 
             <Label Text="Name" />
             <Entry Text="{Binding Title}" />
@@ -32,8 +59,8 @@
             <Entry Text="{Binding Maker}" />
             <Label Text="Year" />
             <Entry Text="{Binding Year}" />
-            <Label Text="Edition or mark" />
-            <Entry Text="{Binding Edition}" />
+            <Label Text="Item number or mark" />
+            <Entry Placeholder="Such as 7945-6" Text="{Binding Edition}" />
             <Label Text="Search" />
             <Entry Text="{Binding SearchQuery}" />
             <Label Text="Notes" />

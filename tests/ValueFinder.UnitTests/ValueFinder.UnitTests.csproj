@@ -16,8 +16,13 @@
 	<ItemGroup>
 		<Compile Include="..\..\Services\PriceEstimate.cs" Link="PriceEstimate.cs" />
 		<Compile Include="..\..\Services\IdentityDraft.cs" Link="IdentityDraft.cs" />
+		<Compile Include="..\..\Services\CollectionSearch.cs" Link="CollectionSearch.cs" />
 		<Compile Include="..\..\Services\PriceSources.cs" Link="PriceSources.cs" />
 		<Compile Include="..\..\Services\PriceSummary.cs" Link="PriceSummary.cs" />
+		<Compile Include="..\..\Services\ItemMatch.cs" Link="ItemMatch.cs" />
+		<Compile Include="..\..\Services\CoinHints.cs" Link="CoinHints.cs" />
+		<Compile Include="..\..\Services\CoinAdvice.cs" Link="CoinAdvice.cs" />
+		<Compile Include="..\..\Services\CollectionGuide.cs" Link="CollectionGuide.cs" />
 		<Compile Include="..\..\Models\CollectionModels.cs" Link="CollectionModels.cs" />
 	</ItemGroup>
 

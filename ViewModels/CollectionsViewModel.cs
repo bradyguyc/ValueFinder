@@ -40,7 +40,17 @@ public partial class CollectionsViewModel : ObservableObject
 			return;
 		}
 
-		var collection = _store.AddCollection(name);
+		var suggested = ItemCollection.SuggestPrefix(name);
+		var prefix = await Shell.Current.DisplayPromptAsync(
+			"Item code prefix",
+			"Each photo gets a code like " + suggested + "-001. Change the prefix if you like.",
+			initialValue: suggested);
+		if (prefix is null)
+		{
+			return;
+		}
+
+		var collection = _store.AddCollection(name, prefix);
 		Reload();
 		_ = _planner.EnsureAsync(collection.Id, CancellationToken.None);
 	}

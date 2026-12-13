@@ -10,7 +10,7 @@ public partial class CollectionRow : ObservableObject
 	{
 		Id = collection.Id;
 		Name = collection.Name;
-		Summary = SummaryFor(items, working);
+		Summary = SummaryFor(collection.ItemPrefix, items, working);
 	}
 
 	public Guid Id { get; }
@@ -20,12 +20,23 @@ public partial class CollectionRow : ObservableObject
 	[ObservableProperty]
 	string _summary;
 
-	public void Update(int items, int working) => Summary = SummaryFor(items, working);
+	public void Update(string itemPrefix, int items, int working) => Summary = SummaryFor(itemPrefix, items, working);
 
-	static string SummaryFor(int items, int working)
+	static string SummaryFor(string itemPrefix, int items, int working)
 	{
-		var noun = items == 1 ? "1 item" : items + " items";
-		return working == 0 ? noun : noun + " · " + working + " working";
+		var bits = new List<string>();
+		if (!string.IsNullOrWhiteSpace(itemPrefix))
+		{
+			bits.Add(itemPrefix + "-###");
+		}
+
+		bits.Add(items == 1 ? "1 item" : items + " items");
+		if (working > 0)
+		{
+			bits.Add(working + " working");
+		}
+
+		return string.Join(" · ", bits);
 	}
 }
 
@@ -63,11 +74,33 @@ public partial class ItemRow : ObservableObject
 		var status = item.Status == ItemStatus.Failed && !string.IsNullOrWhiteSpace(item.Error)
 			? item.Error
 			: item.StatusLabel;
-		Detail = item.HasBox ? "Box + item · " + status : status;
-		PriceLabel = item.RangeLabel.Length > 0 ? item.PriceLabel + "   (" + item.RangeLabel + ")" : item.PriceLabel;
+		var bits = new List<string>();
+		if (!string.IsNullOrWhiteSpace(item.Code))
+		{
+			bits.Add(item.Code);
+		}
+
+		if (item.HasExtraPages)
+		{
+			bits.Add(item.PageCount + " pages");
+		}
+		else if (item.HasBox)
+		{
+			bits.Add("Box + item");
+		}
+
+		bits.Add(status);
+		Detail = string.Join(" · ", bits);
+		PriceLabel = item.PriceSummaryLabel;
+		_matchText = string.Join('\n', item.Code, item.Title, item.Maker, item.Year, item.Edition, item.SearchQuery);
 		if (imagePath is not null)
 		{
 			ImagePath = imagePath;
 		}
 	}
+
+	public bool Matches(string query) =>
+		CollectionSearch.Matches(_matchText, string.Empty, string.Empty, string.Empty, string.Empty, string.Empty, query);
+
+	string _matchText = string.Empty;
 }

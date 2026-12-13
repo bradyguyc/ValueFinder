@@ -4,17 +4,21 @@ alwaysApply: true
 ---
 # Value Finder
 
-.NET MAUI app (`com.logicloop18.valuefinder`) for pricing collectibles from photos. A collection is a kind of item, such as Snowbabies, Coins, or Department 56. Each photo is kept and becomes one valued item.
+.NET MAUI app (`com.logicloop18.valuefinder`) for pricing collectibles from photos. A collection is a kind of item, such as Snowbabies, Coins, or Department 56. A photo, or a coin album of several pages, is kept and becomes one valued item.
 
 ## Pipeline
 
-- Taking or choosing a photo copies it into app data and enqueues it. The user can take the next photo while earlier ones are still running.
-- With **Box + item** on, capture asks for the box first, then the item, and queues both as one item. `ValuedItem.ImageFileName` is the item photo and `BoxImageFileName` is the box. The model gets the box as photo 1, and box text is preferred for the exact name and number.
-- `ValuationWorker` handles the queue one item at a time. It reads text with Vision, asks the on-device model to name the item, then reads prices from the collection's enabled sites.
+- Taking or choosing a photo copies it into app data and enqueues it. The user can take the next photo while earlier ones are still running. One photo, or one album of pages, becomes one valued item.
+- With **Box + item** on, capture asks for the box first, then the item, and queues both as one item. `ValuedItem.ImageFileName` is the item photo and `BoxImageFileName` is the box. The model gets the box as photo 1, and box text is preferred for the exact name and number. Snowbabies and Department 56 open with this on.
+- Coin collections open with **Album pages** on. Each page is photographed, then **Done with this album** queues them as one item. `ImageFileName` is the first page and `ExtraImageFileNames` holds the rest. The model sees the pages in order. Up to 6 pages.
+- `CollectionGuide` holds the capture line and the model instructions for coins, Snowbabies, Department 56, and anything else.
+- For a coin, after the album is named, a short collector note is stored on `Advice` and shown under the price. It uses only dates read from the photos and a small key-date list. It does not state a price. The last line is "Do not clean the coins."
+- `ValuationWorker` handles the queue one item at a time. It reads text with Vision, asks the on-device model to name the item, then reads prices from the collection's enabled sites. The name is the piece itself, such as "A hug'll Make It Better", not the collection. A collection list filters as you type on the name, number, or code.
 - Sites are listed in `Services/PriceSources.cs`. `WebPageReader` loads each search page in an off-screen WKWebView and runs `Resources/Raw/price-reader.js`. No marketplace API or credentials are used.
-- Each collection stores its own `Sources` (enabled, primary). `SourcePlanner` asks the on-device model (`vf_recommend_sources_json`) to pick them the first time and falls back to `PriceSources.DefaultsFor`.
+- Each collection stores its own `Sources` (enabled, primary) and an `ItemPrefix` such as SB. New items get a unique `Code` like SB-001 from `NextItemNumber`. The prefix is edited under collection Settings.
+- `SourcePlanner` asks the on-device model (`vf_recommend_sources_json`) to pick sites the first time and falls back to `PriceSources.DefaultsFor`.
 - `PriceSummary` keeps titles that match the search, then shows low, high, and median from primary sites, or from all enabled sites when no primary site matched. Sign-in sites (eBay sold, Heritage, LiveAuctioneers, WorthPoint) are links only.
-- On iOS, `Platforms/iOS/Native/ItemIntelligence.swift` attaches the photo to Apple Intelligence (`FoundationModels`, iOS 27) and returns JSON through `vf_identify_json`. C# frees that pointer with `vf_free`. The simulator and a phone with Apple Intelligence off still keep the photo and fall back to the text read off it.
+- On iOS, `Platforms/iOS/Native/ItemIntelligence.swift` attaches the photos to Apple Intelligence (`FoundationModels`, iOS 27) and returns JSON through `vf_identify_json`. A coin note comes back through `vf_coin_note_json`. C# frees those pointers with `vf_free`. The simulator and a phone with Apple Intelligence off still keep the photos and fall back to the text read off them. The coin note then uses the fixed wording.
 ## Layout
 
 - Tabs: Collections, Queue, Settings. Collection detail, collection sites, capture, and item detail are registered routes.

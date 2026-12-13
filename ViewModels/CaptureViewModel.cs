@@ -7,12 +7,10 @@ namespace ValueFinder.ViewModels;
 
 public partial class CaptureViewModel : ObservableObject, IQueryAttributable
 {
-	const string SingleMessage = "Each photo is saved and priced while you take the next one.";
-	const string BoxMessage = "Box + item: the first photo is the box, so the exact name and number can be read off its label. The second photo is the item itself.";
-
 	readonly CollectionStore _store;
 	readonly ValuationWorker _worker;
 	Guid _collectionId;
+	string _hint = "collectible";
 
 	public CaptureViewModel(CollectionStore store, ValuationWorker worker)
 	{
@@ -22,11 +20,23 @@ public partial class CaptureViewModel : ObservableObject, IQueryAttributable
 
 	public ObservableCollection<ItemRow> Session { get; } = [];
 
+	public ObservableCollection<PageShot> PendingPages { get; } = [];
+
 	[ObservableProperty]
 	string _title = "Add photos";
 
 	[ObservableProperty]
-	string _message = SingleMessage;
+	string _message = "Each photo is saved and priced while you take the next one.";
+
+	[ObservableProperty]
+	bool _showAlbumOption;
+
+	[ObservableProperty]
+	[NotifyPropertyChangedFor(nameof(TakeText))]
+	[NotifyPropertyChangedFor(nameof(ChooseText))]
+	[NotifyCanExecuteChangedFor(nameof(TakePhotoCommand))]
+	[NotifyCanExecuteChangedFor(nameof(ChoosePhotosCommand))]
+	bool _albumPages;
 
 	[ObservableProperty]
 	[NotifyPropertyChangedFor(nameof(TakeText))]
@@ -34,24 +44,105 @@ public partial class CaptureViewModel : ObservableObject, IQueryAttributable
 	bool _withBox;
 
 	[ObservableProperty]
+	bool _showFinishAlbum;
+
+	[ObservableProperty]
+	string _finishAlbumText = "Done with this album";
+
+	[ObservableProperty]
 	[NotifyCanExecuteChangedFor(nameof(TakePhotoCommand))]
 	[NotifyCanExecuteChangedFor(nameof(ChoosePhotosCommand))]
+	[NotifyCanExecuteChangedFor(nameof(FinishAlbumCommand))]
 	bool _isBusy;
 
-	public string TakeText => WithBox ? "Take box, then item" : "Take photo";
+	public string TakeText => AlbumPages
+		? PendingPages.Count == 0 ? "Take first page" : "Take next page"
+		: WithBox ? "Take box, then item" : "Take photo";
 
-	public string ChooseText => WithBox ? "Choose box, then item" : "Choose photos";
+	public string ChooseText => AlbumPages
+		? "Choose album pages"
+		: WithBox ? "Choose box, then item" : "Choose photos";
 
-	bool CanCapture() => !IsBusy;
+	bool CanCapture() => !IsBusy && (!AlbumPages || PendingPages.Count < CollectionGuide.MaxAlbumPages);
 
-	partial void OnWithBoxChanged(bool value) => Message = value ? BoxMessage : SingleMessage;
+	bool CanFinishAlbum() => !IsBusy && PendingPages.Count > 0;
+
+	partial void OnAlbumPagesChanged(bool value)
+	{
+		if (!value && PendingPages.Count > 0)
+		{
+			AlbumPages = true;
+			Message = "These pages are not queued yet. Tap Done with this album, or Done to leave them behind.";
+			return;
+		}
+
+		if (value && WithBox)
+		{
+			WithBox = false;
+		}
+
+		if (!value)
+		{
+			DiscardPending();
+		}
+		else
+		{
+			UpdateAlbumChrome();
+		}
+	}
+
+	partial void OnWithBoxChanged(bool value)
+	{
+		if (value && AlbumPages)
+		{
+			AlbumPages = false;
+		}
+		else
+		{
+			RefreshMessage();
+		}
+	}
 
 	public void ApplyQueryAttributes(IDictionary<string, object> query)
 	{
-		if (query.TryGetValue("collectionId", out var raw) && Guid.TryParse($"{raw}", out var id))
+		if (!query.TryGetValue("collectionId", out var raw) || !Guid.TryParse($"{raw}", out var id))
 		{
-			_collectionId = id;
-			Title = _store.FindCollection(id)?.Name ?? "Add photos";
+			return;
+		}
+
+		var changed = id != _collectionId;
+		_collectionId = id;
+		var collection = _store.FindCollection(id);
+		Title = collection?.Name ?? "Add photos";
+		_hint = collection?.Hint ?? "collectible";
+		ShowAlbumOption = CollectionGuide.UsesAlbumPages(_hint);
+		if (!changed)
+		{
+			RefreshMessage();
+			return;
+		}
+
+		DiscardPending();
+		if (ShowAlbumOption)
+		{
+			if (!AlbumPages)
+			{
+				AlbumPages = true;
+			}
+			else
+			{
+				RefreshMessage();
+			}
+		}
+		else
+		{
+			if (AlbumPages)
+			{
+				AlbumPages = false;
+			}
+
+			WithBox = CollectionGuide.PrefersBox(_hint);
+			RefreshMessage();
 		}
 	}
 
@@ -73,6 +164,22 @@ public partial class CaptureViewModel : ObservableObject, IQueryAttributable
 
 		await RunAsync(async () =>
 		{
+			if (AlbumPages)
+			{
+				if (PendingPages.Count >= CollectionGuide.MaxAlbumPages)
+				{
+					RefreshMessage();
+					return;
+				}
+
+				if (await CaptureAsync() is { } photo)
+				{
+					AddPending(await _store.SavePhotoAsync(photo));
+				}
+
+				return;
+			}
+
 			if (!WithBox)
 			{
 				if (await CaptureAsync() is { } photo)
@@ -92,6 +199,35 @@ public partial class CaptureViewModel : ObservableObject, IQueryAttributable
 	{
 		await RunAsync(async () =>
 		{
+			if (AlbumPages)
+			{
+				var selected = await FilePicker.Default.PickMultipleAsync(new PickOptions
+				{
+					PickerTitle = "Choose album pages",
+					FileTypes = FilePickerFileType.Images
+				});
+				var picked = selected?.ToList() ?? [];
+				if (picked.Count == 0)
+				{
+					return;
+				}
+
+				var files = PendingPages.Select(page => page.FileName).ToList();
+				PendingPages.Clear();
+				foreach (var photo in picked)
+				{
+					if (files.Count >= CollectionGuide.MaxAlbumPages)
+					{
+						break;
+					}
+
+					files.Add(await _store.SavePhotoAsync(photo));
+				}
+
+				QueuePages(files);
+				return;
+			}
+
 			if (!WithBox)
 			{
 				var photos = await FilePicker.Default.PickMultipleAsync(new PickOptions
@@ -111,9 +247,26 @@ public partial class CaptureViewModel : ObservableObject, IQueryAttributable
 		});
 	}
 
+	[RelayCommand(CanExecute = nameof(CanFinishAlbum))]
+	void FinishAlbum() => QueuePending();
+
 	[RelayCommand]
 	async Task DoneAsync()
 	{
+		if (PendingPages.Count > 0)
+		{
+			var count = PendingPages.Count == 1 ? "One page is not queued yet." : PendingPages.Count + " pages are not queued yet.";
+			var queue = await Shell.Current.DisplayAlertAsync("This album has pages", count, "Queue album", "Discard");
+			if (queue)
+			{
+				QueuePending();
+			}
+			else
+			{
+				DiscardPending();
+			}
+		}
+
 		await Shell.Current.GoToAsync("..");
 	}
 
@@ -145,6 +298,65 @@ public partial class CaptureViewModel : ObservableObject, IQueryAttributable
 
 		Queue(await _store.SavePhotoAsync(itemPhoto), boxFile);
 	}
+
+	void AddPending(string fileName)
+	{
+		PendingPages.Add(new PageShot(fileName, Path.Combine(_store.ImageDirectory, fileName), PendingPages.Count + 1));
+		UpdateAlbumChrome();
+	}
+
+	void QueuePending()
+	{
+		var files = PendingPages.Select(page => page.FileName).ToList();
+		PendingPages.Clear();
+		QueuePages(files);
+	}
+
+	void QueuePages(IReadOnlyList<string> files)
+	{
+		if (files.Count == 0 || _collectionId == Guid.Empty)
+		{
+			UpdateAlbumChrome();
+			return;
+		}
+
+		var item = _store.AddItem(_collectionId, files[0], extraImageFileNames: files.Skip(1).ToList());
+		Session.Insert(0, new ItemRow(item, _store));
+		_worker.Enqueue(item.Id);
+		Message = (files.Count == 1 ? "1 page" : files.Count + " pages")
+			+ " queued as one album. Photograph the next book when you are ready.";
+		UpdateAlbumChrome(refreshMessage: false);
+	}
+
+	void DiscardPending()
+	{
+		foreach (var page in PendingPages.ToList())
+		{
+			_store.DeletePhoto(page.FileName);
+		}
+
+		PendingPages.Clear();
+		UpdateAlbumChrome();
+	}
+
+	void UpdateAlbumChrome(bool refreshMessage = true)
+	{
+		ShowFinishAlbum = PendingPages.Count > 0;
+		FinishAlbumText = PendingPages.Count <= 1
+			? "Done with this album"
+			: "Done with this album (" + PendingPages.Count + " pages)";
+		FinishAlbumCommand.NotifyCanExecuteChanged();
+		TakePhotoCommand.NotifyCanExecuteChanged();
+		ChoosePhotosCommand.NotifyCanExecuteChanged();
+		OnPropertyChanged(nameof(TakeText));
+		OnPropertyChanged(nameof(ChooseText));
+		if (refreshMessage)
+		{
+			RefreshMessage();
+		}
+	}
+
+	void RefreshMessage() => Message = CollectionGuide.CaptureMessage(_hint, AlbumPages, WithBox, PendingPages.Count);
 
 	void Queue(string itemFile, string boxFile = "")
 	{
@@ -215,4 +427,20 @@ public partial class CaptureViewModel : ObservableObject, IQueryAttributable
 			row?.Apply(item);
 		});
 	}
+}
+
+public sealed class PageShot
+{
+	public PageShot(string fileName, string imagePath, int number)
+	{
+		FileName = fileName;
+		ImagePath = imagePath;
+		Number = "Page " + number;
+	}
+
+	public string FileName { get; }
+
+	public string ImagePath { get; }
+
+	public string Number { get; }
 }

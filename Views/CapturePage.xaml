@@ -7,7 +7,7 @@
     x:DataType="vm:CaptureViewModel"
     Title="{Binding Title}">
 
-    <Grid RowDefinitions="Auto,Auto,*,Auto" Padding="16" RowSpacing="12">
+    <Grid RowDefinitions="Auto,Auto,Auto,*,Auto" Padding="16" RowSpacing="12">
         <Label Text="{Binding Message}" TextColor="{StaticResource Gray600}" />
         <HorizontalStackLayout Grid.Row="1" Spacing="8" BindableLayout.ItemsSource="{Binding Session}">
             <BindableLayout.ItemTemplate>
@@ -34,7 +34,24 @@
                 </DataTemplate>
             </BindableLayout.ItemTemplate>
         </HorizontalStackLayout>
-        <VerticalStackLayout Grid.Row="3" Spacing="8">
+        <HorizontalStackLayout Grid.Row="2" BindableLayout.ItemsSource="{Binding PendingPages}" IsVisible="{Binding ShowFinishAlbum}" Spacing="8">
+            <BindableLayout.ItemTemplate>
+                <DataTemplate x:DataType="vm:PageShot">
+                    <VerticalStackLayout Spacing="4" WidthRequest="72">
+                        <Image Aspect="AspectFill" HeightRequest="72" Source="{Binding ImagePath}" WidthRequest="72" />
+                        <Label FontSize="12" HorizontalTextAlignment="Center" Text="{Binding Number}" />
+                    </VerticalStackLayout>
+                </DataTemplate>
+            </BindableLayout.ItemTemplate>
+        </HorizontalStackLayout>
+        <VerticalStackLayout Grid.Row="4" Spacing="8">
+            <Grid ColumnDefinitions="*,Auto" IsVisible="{Binding ShowAlbumOption}">
+                <VerticalStackLayout VerticalOptions="Center">
+                    <Label FontAttributes="Bold" Text="Album pages" />
+                    <Label FontSize="12" Text="Several photos of one coin book. Tap done when the pages are in." TextColor="{StaticResource Gray600}" />
+                </VerticalStackLayout>
+                <Switch Grid.Column="1" IsToggled="{Binding AlbumPages}" />
+            </Grid>
             <Grid ColumnDefinitions="*,Auto">
                 <VerticalStackLayout VerticalOptions="Center">
                     <Label FontAttributes="Bold" Text="Box + item" />
@@ -44,6 +61,7 @@
             </Grid>
             <Button Command="{Binding TakePhotoCommand}" Text="{Binding TakeText}" />
             <Button Command="{Binding ChoosePhotosCommand}" Text="{Binding ChooseText}" />
+            <Button Command="{Binding FinishAlbumCommand}" IsVisible="{Binding ShowFinishAlbum}" Text="{Binding FinishAlbumText}" />
             <Button Command="{Binding DoneCommand}" Text="Done" />
         </VerticalStackLayout>
     </Grid>

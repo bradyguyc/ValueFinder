@@ -11,6 +11,7 @@ public partial class CollectionDetailViewModel : ObservableObject, IQueryAttribu
 {
 	readonly CollectionStore _store;
 	readonly ValuationWorker _worker;
+	readonly List<ItemRow> _all = [];
 	Guid _collectionId;
 
 	public CollectionDetailViewModel(CollectionStore store, ValuationWorker worker)
@@ -29,6 +30,20 @@ public partial class CollectionDetailViewModel : ObservableObject, IQueryAttribu
 
 	[ObservableProperty]
 	bool _hasBanner;
+
+	[ObservableProperty]
+	string _query = string.Empty;
+
+	[ObservableProperty]
+	bool _showSearch;
+
+	[ObservableProperty]
+	bool _showEmpty;
+
+	[ObservableProperty]
+	string _emptyMessage = "No photos yet. Take a few and they will price in the background.";
+
+	partial void OnQueryChanged(string value) => ShowFiltered();
 
 	public void ApplyQueryAttributes(IDictionary<string, object> query)
 	{
@@ -84,6 +99,7 @@ public partial class CollectionDetailViewModel : ObservableObject, IQueryAttribu
 		}
 
 		_store.DeleteItem(row.Id);
+		_all.RemoveAll(item => item.Id == row.Id);
 		var existing = Items.FirstOrDefault(item => item.Id == row.Id);
 		if (existing is not null)
 		{
@@ -91,6 +107,7 @@ public partial class CollectionDetailViewModel : ObservableObject, IQueryAttribu
 		}
 
 		UpdateBanner();
+		UpdateEmpty();
 	}
 
 	void OnUpdated(ValuedItem item)
@@ -102,17 +119,46 @@ public partial class CollectionDetailViewModel : ObservableObject, IQueryAttribu
 
 		MainThread.BeginInvokeOnMainThread(() =>
 		{
-			var row = Items.FirstOrDefault(candidate => candidate.Id == item.Id);
+			var row = _all.FirstOrDefault(candidate => candidate.Id == item.Id);
 			if (row is null)
 			{
-				Items.Insert(0, new ItemRow(item, _store));
+				row = new ItemRow(item, _store);
+				_all.Insert(0, row);
 			}
 			else
 			{
 				row.Apply(item);
 			}
 
+			var shown = Items.FirstOrDefault(candidate => candidate.Id == item.Id);
+			if (row.Matches(Query))
+			{
+				if (shown is null)
+				{
+					var index = 0;
+					foreach (var candidate in _all)
+					{
+						if (candidate.Id == row.Id)
+						{
+							break;
+						}
+
+						if (candidate.Matches(Query))
+						{
+							index++;
+						}
+					}
+
+					Items.Insert(index, row);
+				}
+			}
+			else if (shown is not null)
+			{
+				Items.Remove(shown);
+			}
+
 			UpdateBanner();
+			UpdateEmpty();
 		});
 	}
 
@@ -120,13 +166,48 @@ public partial class CollectionDetailViewModel : ObservableObject, IQueryAttribu
 	{
 		var collection = _store.FindCollection(_collectionId);
 		Title = collection?.Name ?? "Collection";
-		Items.Clear();
+		ValuedItem? repaired = null;
+		_all.Clear();
 		foreach (var item in _store.ItemsIn(_collectionId))
 		{
-			Items.Add(new ItemRow(item, _store));
+			if (collection is not null && IdentityDraft.RepairTitle(item, collection.Name, collection.Hint) && repaired is null)
+			{
+				repaired = item;
+			}
+
+			_all.Add(new ItemRow(item, _store));
 		}
 
+		if (repaired is not null)
+		{
+			_store.SaveItem(repaired);
+		}
+
+		ShowFiltered();
 		UpdateBanner();
+	}
+
+	void ShowFiltered()
+	{
+		Items.Clear();
+		foreach (var row in _all)
+		{
+			if (row.Matches(Query))
+			{
+				Items.Add(row);
+			}
+		}
+
+		ShowSearch = _all.Count > 0;
+		UpdateEmpty();
+	}
+
+	void UpdateEmpty()
+	{
+		ShowEmpty = Items.Count == 0;
+		EmptyMessage = _all.Count == 0
+			? "No photos yet. Take a few and they will price in the background."
+			: "Nothing in this collection matches that.";
 	}
 
 	void UpdateBanner()

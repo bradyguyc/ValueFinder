@@ -66,12 +66,45 @@ public sealed class CollectionStore
 	public string? BoxImagePath(ValuedItem item) =>
 		item.HasBox ? Path.Combine(ImageDirectory, item.BoxImageFileName) : null;
 
-	public ItemCollection AddCollection(string name)
+	/// <summary>Existing page photos in order, starting with the first page.</summary>
+	public IReadOnlyList<string> PagePaths(ValuedItem item)
 	{
+		var paths = new List<string>();
+		if (!string.IsNullOrWhiteSpace(item.ImageFileName))
+		{
+			var primary = ImagePath(item);
+			if (File.Exists(primary))
+			{
+				paths.Add(primary);
+			}
+		}
+
+		foreach (var name in item.ExtraImageFileNames)
+		{
+			if (string.IsNullOrWhiteSpace(name))
+			{
+				continue;
+			}
+
+			var path = Path.Combine(ImageDirectory, Path.GetFileName(name));
+			if (File.Exists(path))
+			{
+				paths.Add(path);
+			}
+		}
+
+		return paths;
+	}
+
+	public ItemCollection AddCollection(string name, string? itemPrefix = null)
+	{
+		var trimmed = name.Trim();
 		var collection = new ItemCollection
 		{
-			Name = name.Trim(),
-			Hint = IdentityDraft.HintFor(name)
+			Name = trimmed,
+			Hint = IdentityDraft.HintFor(trimmed),
+			ItemPrefix = ItemCollection.NormalizePrefix(itemPrefix ?? ItemCollection.SuggestPrefix(trimmed)),
+			NextItemNumber = 1
 		};
 		lock (_gate)
 		{
@@ -115,18 +148,41 @@ public sealed class CollectionStore
 		Changed?.Invoke();
 	}
 
-	public ValuedItem AddItem(Guid collectionId, string imageFileName, string boxImageFileName = "")
+	public ValuedItem AddItem(
+		Guid collectionId,
+		string imageFileName,
+		string boxImageFileName = "",
+		IReadOnlyList<string>? extraImageFileNames = null)
 	{
-		var item = new ValuedItem
-		{
-			CollectionId = collectionId,
-			ImageFileName = imageFileName,
-			BoxImageFileName = boxImageFileName,
-			Status = ItemStatus.Queued
-		};
+		ValuedItem item;
 		lock (_gate)
 		{
+			var collection = _collections.FirstOrDefault(candidate => candidate.Id == collectionId);
+			var number = collection is null ? 1 : Math.Max(1, collection.NextItemNumber);
+			var prefix = collection?.ItemPrefix ?? string.Empty;
+			if (collection is not null && string.IsNullOrWhiteSpace(prefix))
+			{
+				prefix = ItemCollection.SuggestPrefix(collection.Name);
+				collection.ItemPrefix = prefix;
+			}
+
+			item = new ValuedItem
+			{
+				CollectionId = collectionId,
+				Code = ItemCollection.FormatCode(prefix, number),
+				ImageFileName = imageFileName,
+				BoxImageFileName = boxImageFileName,
+				ExtraImageFileNames = extraImageFileNames?
+					.Where(name => !string.IsNullOrWhiteSpace(name))
+					.ToList() ?? [],
+				Status = ItemStatus.Queued
+			};
 			_items.Add(item);
+			if (collection is not null)
+			{
+				collection.NextItemNumber = number + 1;
+			}
+
 			WriteUnlocked();
 		}
 
@@ -238,6 +294,10 @@ public sealed class CollectionStore
 		{
 			_collections = Read<List<ItemCollection>>(_collectionsPath) ?? [];
 			_items = Read<List<ValuedItem>>(_itemsPath) ?? [];
+			if (EnsureCodesUnlocked())
+			{
+				WriteUnlocked();
+			}
 		}
 	}
 
@@ -258,7 +318,9 @@ public sealed class CollectionStore
 					_collections.Add(new ItemCollection
 					{
 						Name = name,
-						Hint = IdentityDraft.HintFor(name)
+						Hint = IdentityDraft.HintFor(name),
+						ItemPrefix = ItemCollection.SuggestPrefix(name),
+						NextItemNumber = 1
 					});
 				}
 
@@ -267,6 +329,73 @@ public sealed class CollectionStore
 
 			File.WriteAllText(marker, "1");
 		}
+	}
+
+	/// <summary>
+	/// Fills in missing prefixes and codes for collections and items created before codes existed.
+	/// Codes are assigned in the order the photos were taken and the next number continues after them.
+	/// </summary>
+	bool EnsureCodesUnlocked()
+	{
+		var changed = false;
+		foreach (var collection in _collections)
+		{
+			if (string.IsNullOrWhiteSpace(collection.ItemPrefix))
+			{
+				collection.ItemPrefix = ItemCollection.SuggestPrefix(collection.Name);
+				changed = true;
+			}
+
+			var prefix = ItemCollection.NormalizePrefix(collection.ItemPrefix);
+			if (prefix != collection.ItemPrefix)
+			{
+				collection.ItemPrefix = prefix;
+				changed = true;
+			}
+
+			var ordered = _items
+				.Where(item => item.CollectionId == collection.Id)
+				.OrderBy(item => item.CreatedAt)
+				.ThenBy(item => item.Id)
+				.ToList();
+			var highest = ordered
+				.Select(item => CodeNumber(item.Code, prefix))
+				.Where(number => number.HasValue)
+				.Select(number => number!.Value)
+				.DefaultIfEmpty(0)
+				.Max();
+			var next = Math.Max(collection.NextItemNumber, highest + 1);
+			foreach (var item in ordered.Where(item => string.IsNullOrWhiteSpace(item.Code)))
+			{
+				item.Code = ItemCollection.FormatCode(prefix, next);
+				next++;
+				changed = true;
+			}
+
+			if (collection.NextItemNumber != next)
+			{
+				collection.NextItemNumber = next;
+				changed = true;
+			}
+		}
+
+		return changed;
+	}
+
+	static int? CodeNumber(string code, string prefix)
+	{
+		if (string.IsNullOrWhiteSpace(code))
+		{
+			return null;
+		}
+
+		var expected = string.IsNullOrEmpty(prefix) ? string.Empty : prefix + "-";
+		if (!code.StartsWith(expected, StringComparison.OrdinalIgnoreCase))
+		{
+			return null;
+		}
+
+		return int.TryParse(code[expected.Length..], out var number) ? number : null;
 	}
 
 	void WriteUnlocked()
@@ -294,6 +423,11 @@ public sealed class CollectionStore
 			if (item.HasBox)
 			{
 				DeletePhoto(item.BoxImageFileName);
+			}
+
+			foreach (var extra in item.ExtraImageFileNames)
+			{
+				DeletePhoto(extra);
 			}
 		}
 	}

@@ -8,24 +8,24 @@
     Title="{Binding Title}">
 
     <ContentPage.ToolbarItems>
-        <ToolbarItem Command="{Binding SitesCommand}" Text="Sites" />
+        <ToolbarItem Command="{Binding SitesCommand}" Text="Settings" />
     </ContentPage.ToolbarItems>
 
-    <Grid RowDefinitions="Auto,*,Auto" Padding="0,8,0,16">
+    <Grid RowDefinitions="Auto,Auto,*,Auto" Padding="0,8,0,16">
         <Label
             Margin="16,4"
             IsVisible="{Binding HasBanner}"
             Text="{Binding Banner}"
             TextColor="{StaticResource Gray600}" />
+        <SearchBar
+            Grid.Row="1"
+            Margin="16,0,16,8"
+            IsVisible="{Binding ShowSearch}"
+            Placeholder="Search names, numbers, or codes"
+            Text="{Binding Query}" />
 
-        <CollectionView Grid.Row="1" ItemsSource="{Binding Items}">
-            <CollectionView.EmptyView>
-                <Label
-                    Margin="24"
-                    HorizontalTextAlignment="Center"
-                    Text="No photos yet. Take a few and they will price in the background."
-                    TextColor="{StaticResource Gray500}" />
-            </CollectionView.EmptyView>
+        <Grid Grid.Row="2">
+        <CollectionView ItemsSource="{Binding Items}">
             <CollectionView.ItemTemplate>
                 <DataTemplate x:DataType="vm:ItemRow">
                     <SwipeView>
@@ -68,9 +68,17 @@
                 </DataTemplate>
             </CollectionView.ItemTemplate>
         </CollectionView>
+        <Label
+            Margin="24"
+            HorizontalTextAlignment="Center"
+            IsVisible="{Binding ShowEmpty}"
+            Text="{Binding EmptyMessage}"
+            TextColor="{StaticResource Gray500}"
+            VerticalOptions="Center" />
+        </Grid>
 
         <Button
-            Grid.Row="2"
+            Grid.Row="3"
             Margin="16,8,16,0"
             Command="{Binding CameraCommand}"
             Text="Take photos" />
